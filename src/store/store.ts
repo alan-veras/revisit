@@ -1,4 +1,5 @@
-import { App, normalizePath, Notice, TFile, Vault } from 'obsidian';
+import { App, normalizePath, Notice, TAbstractFile, TFile, Vault } from 'obsidian';
+import { inDeck } from '../core/decks';
 import { appendCard, deckPath, ensureIds, newId, parseCardFile, removeCard, replaceCard, serializeCard } from '../core/format';
 import type { Card, CardState, RevlogEntry } from '../core/types';
 import { DEVICES_DIR, isConflictPath, mergeLogs, mergeStates, newDeviceId, parseLogLines, parseStateText } from './data';
@@ -8,6 +9,8 @@ type NewCard = Omit<Card, 'start' | 'end' | 'file'>;
 /** Everything Revisit keeps lives in one vault folder: card files, state.json and review-log.jsonl. */
 export class Store {
 	cards: Card[] = [];
+	/** deck files with no card in them */
+	emptyFiles: string[] = [];
 	state: Record<string, CardState> = {};
 	log: RevlogEntry[] = [];
 	/** only what THIS device wrote: the file it saves; the merged `state` is never written back */
@@ -124,6 +127,7 @@ export class Store {
 		const taken = new Set<string>();
 		texts.forEach((t) => parseCardFile(t).forEach((c) => c.id && taken.add(c.id)));
 		this.cards = [];
+		const empty: string[] = [];
 		for (const [i, file] of files.entries()) {
 			let text = texts[i] ?? '';
 			const fixed = ensureIds(text, taken);
@@ -131,8 +135,11 @@ export class Store {
 				text = fixed.text;
 				await this.app.vault.modify(file, text);
 			}
-			for (const c of parseCardFile(text)) this.cards.push({ ...c, file: file.path });
+			const cards = parseCardFile(text);
+			for (const c of cards) this.cards.push({ ...c, file: file.path });
+			if (!cards.length && !file.path.includes('.backup-')) empty.push(file.path);
 		}
+		this.emptyFiles = empty;
 	}
 
 	private async ensureFolder(path: string): Promise<void> {
@@ -174,6 +181,30 @@ export class Store {
 
 	async updateCard(card: Card, next: NewCard): Promise<void> {
 		await this.withCard(card, (text, fresh) => replaceCard(text, fresh, serializeCard({ ...next, id: card.id })));
+	}
+
+	/** The file and the folder of a deck, whichever exist. */
+	private deckParts(deck: string): TAbstractFile[] {
+		return [`${deck}.md`, deck].map((p) => this.app.vault.getAbstractFileByPath(this.path(p))).filter((f): f is TAbstractFile => !!f);
+	}
+
+	/** Renames or moves a deck with everything under it; cards keep their ids, so their schedule. Never merges two decks. */
+	async renameDeck(from: string, to: string): Promise<void> {
+		if (from === to) return;
+		if (inDeck(to, from)) throw new Error('A deck cannot go inside itself.');
+		if (to.toLowerCase() === DEVICES_DIR) throw new Error('That name is reserved.');
+		// a change of case only is the same deck, not a clash
+		if (to.toLowerCase() !== from.toLowerCase() && this.deckParts(to).length) throw new Error('A deck with that name already exists there.');
+		const parts = this.deckParts(from);
+		await this.ensureFolder(this.path(`${to}.md`));
+		for (const f of parts) await this.app.fileManager.renameFile(f, this.path(f instanceof TFile ? `${to}.md` : to));
+		await this.loadCards();
+	}
+
+	/** To the trash, as Obsidian is set to do it. The schedule stays, so a restored deck keeps its progress. */
+	async deleteDeck(deck: string): Promise<void> {
+		for (const f of this.deckParts(deck)) await this.app.fileManager.trashFile(f);
+		await this.loadCards();
 	}
 
 	/** The same block, with its id, goes to the file of `deck`: the schedule is kept by id, so it follows. */

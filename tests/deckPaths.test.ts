@@ -1,0 +1,55 @@
+import { describe, expect, it, vi } from 'vitest';
+import { childDecks } from '../src/core/decks';
+
+vi.mock('obsidian', () => {
+	class Base {}
+	class TFile {
+		extension = 'md';
+		constructor(public path = '') {}
+	}
+	return {
+		normalizePath: (p: string) => p,
+		Platform: { isMobile: false },
+		TFile,
+		Vault: { recurseChildren: (root: { files: unknown[] }, cb: (f: unknown) => void) => root.files.forEach(cb) },
+		Component: Base,
+		ItemView: Base,
+		Modal: Base,
+		SuggestModal: Base,
+		PluginSettingTab: Base,
+		MarkdownRenderer: Base,
+		Menu: Base,
+		Notice: Base,
+		setIcon: () => undefined,
+	};
+});
+
+const { TFile } = await import('obsidian');
+const { Store } = await import('../src/store/store');
+const { ReviewView } = await import('../src/ui/ReviewView');
+
+describe('deckPaths', () => {
+	it('lists empty deck files, not backups, sync conflicts or device files', async () => {
+		const File = TFile as unknown as new (path: string) => object;
+		const files = ['R/Bíblia/Novo Testamento/João.md', 'R/Notas.md', 'R/AWS.backup-1.md', 'R/devices/aaaaaa/x.md', 'R/Social.sync-conflict-1.md'].map((p) => new File(p));
+		const app = { vault: { getFolderByPath: () => ({ files }), cachedRead: (f: { path: string }) => Promise.resolve(f.path.includes('Notas') ? 'no cards here' : '') } };
+		const store = new Store(app as never, () => 'R');
+		await store.loadCards();
+		const view = Object.assign(Object.create(ReviewView.prototype) as object, { plugin: { store, settings: { folder: 'R' } } }) as unknown as { deckPaths(): string[] };
+		const paths = view.deckPaths();
+		expect(paths).toEqual(['Bíblia/Novo Testamento/João', 'Notas']);
+		expect(childDecks(paths, '').map((d) => d.name)).toEqual(['Bíblia', 'Notas']);
+	});
+
+	it('a new deck with the name of an empty one, in another case, is that deck', () => {
+		const store = { cards: [], emptyFiles: ['R/Social.md'] };
+		let target = '';
+		const view = Object.assign(Object.create(ReviewView.prototype) as object, {
+			plugin: { store, settings: { folder: 'R' } },
+			askName: (_title: string, _value: string, _button: string, done: (name: string) => void) => done('social'),
+			newCardIn: (deck: string) => (target = deck),
+		}) as unknown as { askDeck(parent: string): void };
+		view.askDeck('');
+		expect(target).toBe('Social');
+	});
+});
