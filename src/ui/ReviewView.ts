@@ -1035,17 +1035,25 @@ export class ReviewView extends ItemView {
 		);
 	}
 
+	/** Rename or move: another deck with that name, whatever its case, is never doubled. */
+	private relocateDeck(from: string, to: string): void {
+		const lower = deckName(to).toLowerCase();
+		const taken = childDecks(this.deckPaths(), parentDeck(to)).some((d) => d.path !== from && d.name.toLowerCase() === lower);
+		if (taken) return void new Notice('Revisit: a deck with that name already exists there.');
+		this.changeDeck(this.plugin.store.renameDeck(from, to));
+	}
+
 	private renameDeck(deck: string): void {
 		this.askName('Rename deck', deckName(deck), 'Rename', (name) => {
 			const parent = parentDeck(deck);
-			this.changeDeck(this.plugin.store.renameDeck(deck, parent ? `${parent}/${name}` : name));
+			this.relocateDeck(deck, parent ? `${parent}/${name}` : name);
 		});
 	}
 
 	private moveDeck(deck: string): void {
 		const targets = this.allDecks().filter((d) => !inDeck(d, deck) && d !== parentDeck(deck));
 		if (parentDeck(deck)) targets.unshift('');
-		const move = (to: string) => this.changeDeck(this.plugin.store.renameDeck(deck, to ? `${to}/${deckName(deck)}` : deckName(deck)));
+		const move = (to: string) => this.relocateDeck(deck, to ? `${to}/${deckName(deck)}` : deckName(deck));
 		new DeckPicker(this.app, targets, move, 'Top level').open();
 	}
 
