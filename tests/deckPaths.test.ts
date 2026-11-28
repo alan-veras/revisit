@@ -52,4 +52,22 @@ describe('deckPaths', () => {
 		view.askDeck('');
 		expect(target).toBe('Social');
 	});
+
+	it('renaming or moving onto an empty deck in another case is refused', () => {
+		const renamed: string[] = [];
+		const store = {
+			cards: [],
+			emptyFiles: ['R/Social.md', 'R/Falar.md', 'R/A/social.md'],
+			renameDeck: (from: string, to: string) => (renamed.push(`${from} > ${to}`), Promise.resolve()),
+		};
+		const view = Object.assign(Object.create(ReviewView.prototype) as object, {
+			plugin: { store, settings: { folder: 'R' } },
+			changeDeck: () => undefined,
+		}) as unknown as { relocateDeck(from: string, to: string): void };
+		view.relocateDeck('Falar', 'social'); // rename
+		view.relocateDeck('A/social', 'social'); // move
+		expect(renamed).toEqual([]);
+		view.relocateDeck('Social', 'SOCIAL'); // a change of case of the deck itself
+		expect(renamed).toEqual(['Social > SOCIAL']);
+	});
 });
