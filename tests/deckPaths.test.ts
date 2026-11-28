@@ -70,4 +70,37 @@ describe('deckPaths', () => {
 		view.relocateDeck('Social', 'SOCIAL'); // a change of case of the deck itself
 		expect(renamed).toEqual(['Social > SOCIAL']);
 	});
+
+	it('a deck of suspended cards only is listed and its name is taken, with nothing to review', () => {
+		const renamed: string[] = [];
+		let target = '';
+		const store = {
+			cards: [{ id: 'lsus001', type: 'basic', front: 'q', back: 'a', file: 'R/Social.md' }],
+			state: { lsus001: { st: 'suspended' } },
+			log: [],
+			emptyFiles: ['R/Falar.md'],
+			renameDeck: (from: string, to: string) => (renamed.push(`${from} > ${to}`), Promise.resolve()),
+		};
+		const view = Object.assign(Object.create(ReviewView.prototype) as object, {
+			plugin: { store, settings: { folder: 'R' }, scheduler: { retrievability: () => 1 } },
+			askName: (_title: string, _value: string, _button: string, done: (name: string) => void) => done('social'),
+			newCardIn: (deck: string) => (target = deck),
+			changeDeck: () => undefined,
+		}) as unknown as {
+			deckPaths(): string[];
+			askDeck(parent: string): void;
+			relocateDeck(from: string, to: string): void;
+			todayQueue(deck: string | null): unknown[];
+			aheadQueue(deck: string | null): unknown[];
+		};
+		expect(view.deckPaths()).toEqual(['Social', 'Falar']);
+		view.askDeck('');
+		expect(target).toBe('Social');
+		view.relocateDeck('Falar', 'social');
+		expect(renamed).toEqual([]);
+		for (const deck of ['Social', null]) {
+			expect(view.todayQueue(deck)).toEqual([]);
+			expect(view.aheadQueue(deck)).toEqual([]);
+		}
+	});
 });

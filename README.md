@@ -59,7 +59,7 @@ Revisit is not for you if you need Anki sync, inline card syntax, or review on y
 
 There is no deck to pick. Cards are grouped by the top-level folder of the note you were in (a note at the vault root groups by its own name; with no note open, cards go to `Inbox`). Each group is a deck: review it alone, or pick *All decks* to mix them.
 
-**Subdecks** come from the folders inside the cards folder, nothing else. `Revisit/AWS.md` and the folder `Revisit/AWS/` are one deck, AWS; `Revisit/AWS/EC2.md` is its subdeck EC2, at any depth. A folder with no file of its own is a deck too, as long as there are cards under it. To add one, open a deck, press `+` and *New subdeck*: the file is created when its first card is saved. To rename or move a deck, use Obsidian's file explorer (rename both `AWS.md` and `AWS/`); progress is kept.
+**Subdecks** come from the folders inside the cards folder, nothing else. `Revisit/AWS.md` and the folder `Revisit/AWS/` are one deck, AWS; `Revisit/AWS/EC2.md` is its subdeck EC2, at any depth. A folder with no file of its own is a deck too, as long as there are cards under it. To add one, open a deck, press `+` and *New subdeck*: the file is created when its first card is saved. To rename or move a deck, use its `⋯` menu: *Rename…* or *Move to…*; progress is kept.
 
 ## Keyboard shortcuts
 
