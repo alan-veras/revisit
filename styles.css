@@ -85,7 +85,13 @@
 .revisit-decks-grid .revisit-folder { position: relative; display: flex; align-items: center; justify-content: flex-start; height: 110px; padding: 0 20px; text-align: left; white-space: normal; font-size: 1.25em; font-weight: var(--font-semibold); color: var(--text-normal); background: var(--background-secondary); border: 1px solid var(--background-modifier-border); border-radius: 4px 10px 10px 10px; box-shadow: none; transition: transform 150ms ease; }
 .revisit-folder::before, .revisit-deck::before { content: ''; position: absolute; left: -1px; top: -13px; width: 42%; height: 13px; background: var(--background-secondary-alt, var(--background-secondary)); border: 1px solid var(--background-modifier-border); border-bottom: 0; border-radius: 8px 8px 0 0; }
 .revisit-decks-grid .revisit-folder:hover { transform: translateY(-2px); background: var(--background-secondary); }
-.revisit-decks-grid .revisit-folder.is-all, .revisit-folder.is-all::before { border-color: var(--interactive-accent); }
+.revisit-slot { position: relative; }
+.revisit-slot > .revisit-folder { width: 100%; padding-right: 36px; }
+.revisit-slot button.revisit-deck-menu { position: absolute; top: 4px; right: 4px; color: var(--text-faint); }
+.revisit-slot button.revisit-deck-menu:hover { color: var(--text-normal); }
+.revisit button.revisit-new { align-self: center; height: auto; margin-top: var(--size-4-8); padding: var(--size-4-2) var(--size-4-3); font-size: var(--font-ui-medium); color: var(--text-faint); background: none; border: 0; box-shadow: none; cursor: pointer; }
+.revisit button.revisit-new:hover { color: var(--text-normal); }
+.revisit button.revisit-new:focus { outline: 2px solid var(--interactive-accent); }
 
 .revisit-deck { position: relative; width: 100%; max-width: min(960px, 86cqi); flex: 1; min-height: 0; margin: var(--size-4-8) 0; padding: 28px clamp(16px, 4cqi, 40px) 24px; display: flex; flex-direction: column; background: var(--background-secondary); border: 1px solid var(--background-modifier-border); border-radius: 4px 12px 12px 12px; transform-origin: top left; }
 .revisit-deck::before { width: 30%; }

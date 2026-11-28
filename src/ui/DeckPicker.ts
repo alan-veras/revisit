@@ -7,6 +7,8 @@ export class DeckPicker extends SuggestModal<string> {
 		app: App,
 		private decks: string[],
 		private pick: (deck: string) => void,
+		/** the name of the top level (''), when it can be chosen */
+		private top = '',
 	) {
 		super(app);
 		this.setPlaceholder('Move to deck…');
@@ -15,12 +17,12 @@ export class DeckPicker extends SuggestModal<string> {
 	getSuggestions(query: string): string[] {
 		const typed = query.split('/').map(subdeckName).filter(Boolean).join('/');
 		const q = typed.toLowerCase();
-		const found = this.decks.filter((d) => d.toLowerCase().includes(q));
+		const found = this.decks.filter((d) => (d || this.top).toLowerCase().includes(q));
 		return typed && !this.decks.some((d) => d.toLowerCase() === q) ? [...found, typed] : found;
 	}
 
 	renderSuggestion(deck: string, el: HTMLElement): void {
-		const name = deck.split('/').join(' › ');
+		const name = deck ? deck.split('/').join(' › ') : this.top;
 		el.setText(this.decks.includes(deck) ? name : `New deck: ${name}`);
 	}
 

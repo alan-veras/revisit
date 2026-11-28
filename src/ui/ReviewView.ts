@@ -1,6 +1,6 @@
 import { ItemView, MarkdownRenderer, Menu, Modal, Modifier, normalizePath, Notice, Platform, Scope, setIcon, WorkspaceLeaf } from 'obsidian';
 import { browseOrder } from '../core/browse';
-import { childDecks, crumbs, deckName, deckOf, groupDecks, nearestDeck, parentDeck, subdeckName } from '../core/decks';
+import { childDecks, crumbs, deckName, deckOf, groupDecks, inDeck, nearestDeck, parentDeck, subdeckName } from '../core/decks';
 import { estimateMinutes, parseMinutes } from '../core/estimate';
 import { minutesLeft, shiftClock } from '../core/pause';
 import { freshCard, isNew, toStored } from '../core/scheduler';
@@ -31,7 +31,7 @@ const FLIP_TEXT = Platform.isMobile ? 'Tap to flip' : ['Space', 'or click to fli
 
 /** The keys the review answers to, shown by the ? button. */
 /** what the arrows move between on the folders */
-const NAV = '.revisit-folder, .revisit-card, button.revisit-deck-go';
+const NAV = '.revisit-folder, .revisit-card, button.revisit-deck-go, button.revisit-new';
 
 const KEYS: [string, string][] = [
 	['1 2 3 4 5', '2, 5, 10 min, custom, time to clear (after Start)'],
@@ -183,11 +183,12 @@ export class ReviewView extends ItemView {
 		return itemsFor(buildItems(store.cards, store.state), deck, this.base);
 	}
 
-	/** Deck paths that have something to show: a deck of suspended cards only is not listed. */
+	/** Deck paths to show, empty deck files included: a deck of suspended cards only is not listed. */
 	private deckPaths(): string[] {
-		return this.items(null)
+		const files = this.items(null)
 			.filter((it) => !it.suspended)
-			.map((it) => deckOf(it.card.file ?? '', this.base));
+			.map((it) => it.card.file ?? '');
+		return [...files, ...this.plugin.store.emptyFiles].map((f) => deckOf(f, this.base));
 	}
 
 	private todayQueue(deck: string | null = this.deck): QueueItem[] {
@@ -802,20 +803,29 @@ export class ReviewView extends ItemView {
 		const quiet = this.quiet;
 		this.quiet = false;
 		const col = root.createDiv({ cls: 'revisit-col revisit-decks' });
-		if (!this.plugin.store.cards.length) {
-			col.createDiv({ text: 'No cards yet. Select text in a note and run New card.', cls: 'revisit-muted' });
-			return;
-		}
+		const paths = this.deckPaths();
+		const empty = !this.plugin.store.cards.length && !paths.length;
+		if (empty) col.createDiv({ text: 'No cards yet. Add a deck, or select text in a note and run New card.', cls: 'revisit-muted' });
 		const grid = col.createDiv({ cls: 'revisit-decks-grid' });
-		this.drawFolders(grid, [{ path: ALL, name: 'All decks' }, ...childDecks(this.deckPaths(), '')], quiet ? null : 0);
+		if (!empty) this.drawFolders(grid, [{ path: ALL, name: 'All decks' }, ...childDecks(paths, '')], quiet ? null : 0);
+		// outside the grid, which holds decks only
+		const add = col.createEl('button', { text: 'New deck', cls: 'revisit-new' });
+		add.onclick = () => this.askDeck('');
 	}
 
 	/** Folder buttons, coming in one after the other from `delay` ms on; null draws them still. */
 	private drawFolders(grid: HTMLElement, folders: { path: string; name: string }[], delay: number | null): void {
 		folders.forEach((d, i) => {
-			const f = grid.createEl('button', { text: d.name, cls: 'revisit-folder revisit-serif' + (d.path === ALL ? ' is-all' : '') });
+			const slot = grid.createDiv({ cls: 'revisit-slot' });
+			const f = slot.createEl('button', { text: d.name, cls: 'revisit-folder revisit-serif' + (d.path === ALL ? ' is-all' : '') });
+			// All decks is a view of everything, not a deck to manage
+			if (d.path !== ALL) {
+				const more = slot.createEl('button', { cls: 'revisit-deck-menu clickable-icon', attr: { 'aria-label': 'Deck actions' } });
+				setIcon(more, 'more-horizontal');
+				more.onclick = (ev) => this.deckMenu(ev, d.path);
+			}
 			f.onclick = () => this.openFolder(d.path, f);
-			if (delay !== null && !still()) f.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: delay + Math.min(i, 20) * 40, easing: 'ease-out', fill: 'backwards' });
+			if (delay !== null && !still()) slot.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: delay + Math.min(i, 20) * 40, easing: 'ease-out', fill: 'backwards' });
 		});
 	}
 
@@ -925,13 +935,8 @@ export class ReviewView extends ItemView {
 	}
 
 	private moveCard(card: Card): void {
-		const decks = new Set<string>();
-		for (const path of this.deckPaths()) {
-			const parts = path.split('/');
-			parts.forEach((_, i) => decks.add(parts.slice(0, i + 1).join('/')));
-		}
-		decks.delete(deckOf(card.file ?? '', this.base));
-		new DeckPicker(this.app, [...decks].sort((a, b) => a.localeCompare(b)), (deck) => {
+		const own = deckOf(card.file ?? '', this.base);
+		new DeckPicker(this.app, this.allDecks().filter((d) => d !== own), (deck) => {
 			void this.plugin.store.moveCard(card, deck).then(
 				() => this.redrawDeck(),
 				(e: unknown) => new Notice(`Revisit: could not move the card (${e instanceof Error ? e.message : String(e)}).`),
@@ -957,7 +962,7 @@ export class ReviewView extends ItemView {
 	private addMenu(ev: MouseEvent, deck: string): void {
 		const menu = new Menu();
 		menu.addItem((i) => i.setTitle('New card').setIcon('plus').onClick(() => this.newCardIn(deck, deck)));
-		menu.addItem((i) => i.setTitle('New subdeck').setIcon('folder-plus').onClick(() => this.askSubdeck(deck)));
+		menu.addItem((i) => i.setTitle('New subdeck').setIcon('folder-plus').onClick(() => this.askDeck(deck)));
 		menu.showAtMouseEvent(ev);
 	}
 
@@ -973,28 +978,101 @@ export class ReviewView extends ItemView {
 		});
 	}
 
-	/** Only the name is asked: the file is born with the first card saved, so cancelling leaves nothing behind. */
-	private askSubdeck(parent: string): void {
+	/** One field for a deck name; `done` gets it made safe for a file name. */
+	private askName(title: string, value: string, button: string, done: (name: string) => void): void {
 		const m = new Modal(this.app);
-		m.titleEl.setText(`New subdeck in ${deckName(parent)}`);
-		const input = m.contentEl.createEl('input', { type: 'text', cls: 'revisit-name', attr: { 'aria-label': 'Subdeck name' } });
+		m.titleEl.setText(title);
+		const input = m.contentEl.createEl('input', { type: 'text', cls: 'revisit-name', attr: { 'aria-label': 'Deck name' } });
+		input.value = value;
 		const confirm = () => {
 			const name = subdeckName(input.value);
 			if (!name) return input.focus();
 			m.close();
-			// a name already taken, whatever its case, means that subdeck
-			const known = childDecks(this.plugin.store.cards.map((c) => deckOf(c.file ?? '', this.base)), parent);
-			const same = known.find((d) => d.name.toLowerCase() === name.toLowerCase());
-			this.newCardIn(same?.path ?? `${parent}/${name}`, parent);
+			done(name);
 		};
 		input.onkeydown = (e) => {
 			if (e.key !== 'Enter' || e.isComposing) return;
 			e.preventDefault();
 			confirm();
 		};
-		m.contentEl.createDiv({ cls: 'modal-button-container' }).createEl('button', { text: 'Continue', cls: 'mod-cta' }).onclick = confirm;
+		m.contentEl.createDiv({ cls: 'modal-button-container' }).createEl('button', { text: button, cls: 'mod-cta' }).onclick = confirm;
 		m.open();
 		input.focus();
+		input.select();
+	}
+
+	/** A new deck under `parent` ('' is the top). Only the name is asked: the file is born with the first card saved, so cancelling leaves nothing behind. */
+	private askDeck(parent: string): void {
+		this.askName(parent ? `New subdeck in ${deckName(parent)}` : 'New deck', '', 'Continue', (name) => {
+			if (!parent && name.toLowerCase() === 'devices') return void new Notice('Revisit: that name is reserved.');
+			// a name already taken, whatever its case, means that deck
+			const known = childDecks(this.deckPaths(), parent);
+			const same = known.find((d) => d.name.toLowerCase() === name.toLowerCase());
+			this.newCardIn(same?.path ?? (parent ? `${parent}/${name}` : name), parent);
+		});
+	}
+
+	// ---- Managing a deck ----
+
+	private deckMenu(ev: MouseEvent, deck: string): void {
+		const menu = new Menu();
+		const origin = this.openDeck;
+		menu.addItem((i) => i.setTitle('New card').setIcon('plus').onClick(() => this.newCardIn(deck, origin)));
+		menu.addItem((i) => i.setTitle('Rename…').setIcon('pencil').onClick(() => this.renameDeck(deck)));
+		menu.addItem((i) => i.setTitle('Move to…').setIcon('folder-input').onClick(() => this.moveDeck(deck)));
+		menu.addItem((i) => i.setTitle('Delete deck').setIcon('trash').onClick(() => this.askDeleteDeck(deck)));
+		menu.showAtMouseEvent(ev);
+	}
+
+	private changeDeck(change: Promise<void>): void {
+		void change.then(
+			() => {
+				// grades of the last session may point at cards that moved or are gone
+				this.undo = [];
+				this.redrawDeck();
+			},
+			(e: unknown) => new Notice(`Revisit: ${e instanceof Error ? e.message : String(e)}`),
+		);
+	}
+
+	private renameDeck(deck: string): void {
+		this.askName('Rename deck', deckName(deck), 'Rename', (name) => {
+			const parent = parentDeck(deck);
+			this.changeDeck(this.plugin.store.renameDeck(deck, parent ? `${parent}/${name}` : name));
+		});
+	}
+
+	private moveDeck(deck: string): void {
+		const targets = this.allDecks().filter((d) => !inDeck(d, deck) && d !== parentDeck(deck));
+		if (parentDeck(deck)) targets.unshift('');
+		const move = (to: string) => this.changeDeck(this.plugin.store.renameDeck(deck, to ? `${to}/${deckName(deck)}` : deckName(deck)));
+		new DeckPicker(this.app, targets, move, 'Top level').open();
+	}
+
+	private askDeleteDeck(deck: string): void {
+		const cards = this.plugin.store.cards.filter((c) => inDeck(deckOf(c.file ?? '', this.base), deck)).length;
+		const subs = this.allDecks().filter((d) => d !== deck && inDeck(d, deck)).length;
+		const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+		const m = new Modal(this.app);
+		m.titleEl.setText(`Delete ${deckName(deck)}?`);
+		m.contentEl.createDiv({ text: `${count(cards, 'card')}${subs ? ` and ${count(subs, 'subdeck')}` : ''} go to the trash.` });
+		const row = m.contentEl.createDiv({ cls: 'modal-button-container' });
+		row.createEl('button', { text: 'Delete', cls: 'mod-warning' }).onclick = () => {
+			m.close();
+			this.changeDeck(this.plugin.store.deleteDeck(deck));
+		};
+		row.createEl('button', { text: 'Cancel' }).onclick = () => m.close();
+		m.open();
+	}
+
+	/** Every deck that has something to show, parents included, in name order. */
+	private allDecks(): string[] {
+		const decks = new Set<string>();
+		for (const path of this.deckPaths()) {
+			const parts = path.split('/');
+			parts.forEach((_, i) => decks.add(parts.slice(0, i + 1).join('/')));
+		}
+		return [...decks].sort((a, b) => a.localeCompare(b));
 	}
 
 	async onClose(): Promise<void> {
