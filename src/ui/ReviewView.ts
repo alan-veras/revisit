@@ -183,12 +183,10 @@ export class ReviewView extends ItemView {
 		return itemsFor(buildItems(store.cards, store.state), deck, this.base);
 	}
 
-	/** Deck paths to show, empty deck files included: a deck of suspended cards only is not listed. */
+	/** Every deck that exists: of any card, suspended ones too, and of empty deck files. */
 	private deckPaths(): string[] {
-		const files = this.items(null)
-			.filter((it) => !it.suspended)
-			.map((it) => it.card.file ?? '');
-		return [...files, ...this.plugin.store.emptyFiles].map((f) => deckOf(f, this.base));
+		const { store } = this.plugin;
+		return [...store.cards.map((c) => c.file ?? ''), ...store.emptyFiles].map((f) => deckOf(f, this.base));
 	}
 
 	private todayQueue(deck: string | null = this.deck): QueueItem[] {
