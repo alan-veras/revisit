@@ -5,7 +5,8 @@ import type { Card } from './core/types';
 import { deckFor, sourceLink } from './core/format';
 import { Store } from './store/store';
 import { isConflictPath } from './store/data';
-import { writeHistory } from './store/history';
+import { historyFolder } from './core/history';
+import { HistoryResult, writeHistory } from './store/history';
 import { DEFAULT_SETTINGS, RevisitSettings, RevisitSettingTab } from './settings';
 import { CreateModal, Draft } from './ui/CreateModal';
 import { ReviewView, VIEW_TYPE_REVIEW } from './ui/ReviewView';
@@ -37,7 +38,7 @@ export default class RevisitPlugin extends Plugin {
 		this.store = new Store(
 			this.app,
 			() => this.settings.folder,
-			() => this.settings.historyFolder.trim().replace(/^\/+|\/+$/g, '') || DEFAULT_SETTINGS.historyFolder,
+			() => historyFolder(this.settings.historyFolder, DEFAULT_SETTINGS.historyFolder),
 		);
 
 		this.registerView(VIEW_TYPE_REVIEW, (leaf: WorkspaceLeaf) => new ReviewView(leaf, this));
@@ -54,8 +55,9 @@ export default class RevisitPlugin extends Plugin {
 			id: 'rebuild-history',
 			name: 'Rebuild history',
 			callback: () =>
-				void this.writeHistory().then((n) => {
-					if (n !== null) new Notice(`Revisit: history rebuilt, ${n} ${n === 1 ? 'day' : 'days'}.`);
+				void this.writeHistory().then((r) => {
+					const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+					if (r) new Notice(`Revisit: history rebuilt, ${count(r.days, 'day')} and ${count(r.dailies, 'daily note')}.`);
 				}),
 		});
 		this.registerEvent(
@@ -68,7 +70,7 @@ export default class RevisitPlugin extends Plugin {
 			void this.refresh();
 			// a card file edited by hand is read again
 			const changed = (f: unknown) => {
-				if (!(f instanceof TFile) || !f.path.startsWith(normalizePath(this.settings.folder) + '/') || isConflictPath(f.path) || this.store.isHistoryPath(f.path)) return;
+				if (!(f instanceof TFile) || !f.path.startsWith(normalizePath(this.settings.folder) + '/') || isConflictPath(f.path) || this.store.isHistoryDay(f.path)) return;
 				if (this.store.isDevicePath(f.path)) this.reloadShared(f.path);
 				else if (f.extension === 'md') void this.store.loadCards().then(() => this.updateStatus());
 			};
@@ -79,7 +81,7 @@ export default class RevisitPlugin extends Plugin {
 			const reload = debounce(() => void this.store.loadCards().then(() => this.cardsMoved()), 100, true);
 			const moved = (f: TAbstractFile, oldPath = f.path) => {
 				const base = normalizePath(this.settings.folder);
-				const paths = [f.path, oldPath].filter((p) => (p === base || p.startsWith(base + '/')) && !this.store.isHistoryPath(p));
+				const paths = [f.path, oldPath].filter((p) => (p === base || p.startsWith(base + '/')) && !this.store.isHistoryDay(p));
 				if (!paths.length || !(f instanceof TFolder || paths.some((p) => p.endsWith('.md') || this.store.isDevicePath(p)))) return;
 				const device = paths.find((p) => this.store.isDevicePath(p));
 				if (device) this.reloadShared(device);
@@ -105,18 +107,24 @@ export default class RevisitPlugin extends Plugin {
 	}
 
 	/**
-	 * The history files of `days` (every day of the log when none are given) and their daily note lines.
-	 * Returns the days written, or null when it failed.
+	 * The history files of `days` (every day when none are given) and their daily note lines.
+	 * Returns what was written, or null when it failed as a whole; failed days get a notice.
 	 */
-	writeHistory(days?: string[]): Promise<number | null> {
+	writeHistory(days?: string[]): Promise<HistoryResult | null> {
 		const { historyLang: lang, dailyPath, dailyHeading } = this.settings;
 		const run = this.writing.then(() =>
 			writeHistory(this.app, this.store, { lang, dailyPath, dailyHeading, formatDay: (day, template) => normalizePath(moment(day, 'YYYY-MM-DD').format(template)) }, days),
 		);
-		const done = run.catch((e: unknown) => {
-			new Notice(`Revisit: could not write the history (${e instanceof Error ? e.message : String(e)}).`);
-			return null;
-		});
+		const done = run.then(
+			(r) => {
+				if (r.failed.length) new Notice(`Revisit: could not write the history of ${r.failed.join('; ')}.`);
+				return r;
+			},
+			(e: unknown) => {
+				new Notice(`Revisit: could not write the history (${e instanceof Error ? e.message : String(e)}).`);
+				return null;
+			},
+		);
 		this.writing = done;
 		return done;
 	}

@@ -1,5 +1,6 @@
 import { App, normalizePath, Notice, TAbstractFile, TFile, Vault } from 'obsidian';
 import { inDeck } from '../core/decks';
+import { DAY_RE, isHistoryDay } from '../core/history';
 import { appendCard, deckPath, ensureIds, newId, parseCardFile, removeCard, replaceCard, serializeCard } from '../core/format';
 import type { Card, CardState, RevlogEntry } from '../core/types';
 import { DEVICES_DIR, isConflictPath, mergeLogs, mergeStates, newDeviceId, parseLogLines, parseStateText } from './data';
@@ -22,7 +23,7 @@ export class Store {
 	constructor(
 		private app: App,
 		private folder: () => string,
-		/** the history folder, inside the Revisit folder: never read as decks */
+		/** the history folder, inside the Revisit folder; its day files are never decks */
 		private history: () => string = () => 'History',
 	) {}
 
@@ -50,9 +51,16 @@ export class Store {
 		return `${DEVICES_DIR}/${this.deviceId}`;
 	}
 
-	/** the day files of the history: written by Revisit, never cards */
-	isHistoryPath(path: string): boolean {
-		return path.startsWith(`${this.historyDir}/`);
+	/** a day file of the history (`<history>/YYYY-MM-DD.md`); other files in that folder are decks like any */
+	isHistoryDay(path: string): boolean {
+		return isHistoryDay(path, this.historyDir);
+	}
+
+	/** Deck paths Revisit keeps for itself: `devices` and the day files of the history. */
+	isReservedDeck(deck: string): boolean {
+		const d = deck.toLowerCase();
+		const h = this.history().toLowerCase();
+		return d === DEVICES_DIR || (d.startsWith(`${h}/`) && DAY_RE.test(d.slice(h.length + 1)));
 	}
 	get historyDir(): string {
 		return normalizePath(`${this.base}/${this.history()}`);
@@ -79,11 +87,11 @@ export class Store {
 		return {};
 	}
 
-	private async readLog(dir: string): Promise<RevlogEntry[]> {
+	private async readLog(dir: string, quiet = false): Promise<RevlogEntry[]> {
 		const path = dir ? `${this.base}/${dir}/review-log.jsonl` : this.path('review-log.jsonl');
 		if (!(await this.app.vault.adapter.exists(path))) return [];
 		const parsed = parseLogLines(await this.app.vault.adapter.read(path));
-		if (parsed.bad) new Notice(`Revisit: ${parsed.bad} unreadable line(s) ignored in ${path}.`);
+		if (parsed.bad && !quiet) new Notice(`Revisit: ${parsed.bad} unreadable line(s) ignored in ${path}.`);
 		// the folder tells the devices apart when old lines are grouped into sessions
 		return parsed.entries.map((e) => ({ ...e, dev: dir }));
 	}
@@ -111,6 +119,20 @@ export class Store {
 		this.lastSaved = own >= 0 ? JSON.stringify(states[own]) : null;
 	}
 
+	/** The logs of every device as they are on disk now, merged; read only, so a session in flight is untouched. */
+	async readAllLogs(): Promise<RevlogEntry[]> {
+		const dirs = ['', ...(await this.deviceDirs())];
+		return mergeLogs(await Promise.all(dirs.map((d) => this.readLog(d, true))));
+	}
+
+	/** Days that have a file in the history folder. */
+	async historyDays(): Promise<string[]> {
+		const dir = this.historyDir;
+		if (!(await this.app.vault.adapter.exists(dir))) return [];
+		const { files } = await this.app.vault.adapter.list(dir);
+		return files.filter((f) => isHistoryDay(f, dir)).map((f) => f.slice(dir.length + 1, -3));
+	}
+
 	/** Reads everything: state, log and cards. Used on open; during a session only the cards are read again, so a grade in flight is never overwritten. */
 	async load(): Promise<void> {
 		await this.loadShared();
@@ -133,7 +155,7 @@ export class Store {
 	}
 
 	private async readCards(): Promise<void> {
-		const files = this.folderFiles().filter((f) => !this.isDevicePath(f.path) && !this.isHistoryPath(f.path) && !isConflictPath(f.path));
+		const files = this.folderFiles().filter((f) => !this.isDevicePath(f.path) && !isConflictPath(f.path));
 		const texts = await Promise.all(files.map((f) => this.app.vault.cachedRead(f)));
 		const taken = new Set<string>();
 		texts.forEach((t) => parseCardFile(t).forEach((c) => c.id && taken.add(c.id)));
@@ -147,21 +169,34 @@ export class Store {
 				await this.app.vault.modify(file, text);
 			}
 			const cards = parseCardFile(text);
+			// a day file of the history is not a deck; one holding cards is read like any deck
+			if (!cards.length && this.isHistoryDay(file.path)) continue;
 			for (const c of cards) this.cards.push({ ...c, file: file.path });
 			if (!cards.length && !file.path.includes('.backup-')) empty.push(file.path);
 		}
 		this.emptyFiles = empty;
 	}
 
-	/** Writes a file of the history, only when its text changed (no needless sync). */
+	/** Writes a day file of the history when its text changed. A file holding cards is never touched. */
 	async writeHistoryFile(path: string, text: string): Promise<void> {
-		const file = this.app.vault.getFileByPath(path);
+		const { vault } = this.app;
+		const kept = () => new Error(`${path} holds cards, so it is left as it is`);
+		const file = vault.getFileByPath(path);
 		if (file) {
-			if ((await this.app.vault.read(file)) !== text) await this.app.vault.process(file, () => text);
+			const old = await vault.read(file);
+			if (parseCardFile(old).length) throw kept();
+			if (old !== text) await vault.process(file, (cur) => (parseCardFile(cur).length ? cur : text));
+			return;
+		}
+		// just arrived by sync and not indexed yet: written through the adapter
+		if (await vault.adapter.exists(path)) {
+			const old = await vault.adapter.read(path);
+			if (parseCardFile(old).length) throw kept();
+			if (old !== text) await vault.adapter.write(path, text);
 			return;
 		}
 		await this.ensureFolder(path);
-		await this.app.vault.create(path, text);
+		await vault.create(path, text);
 	}
 
 	private async ensureFolder(path: string): Promise<void> {
@@ -178,6 +213,7 @@ export class Store {
 		const id = card.id ?? newId(taken);
 		const block = serializeCard({ ...card, id });
 		const path = deck ? this.path(`${deck}.md`) : deckPath(card.topics, this.base);
+		if (this.isReservedDeck(path.slice(this.base.length + 1, -3))) throw new Error('That deck name is reserved.');
 		const file = this.app.vault.getAbstractFileByPath(path);
 		if (file instanceof TFile) {
 			await this.app.vault.process(file, (t) => appendCard(t, block));
@@ -214,7 +250,7 @@ export class Store {
 	async renameDeck(from: string, to: string): Promise<void> {
 		if (from === to) return;
 		if (inDeck(to, from)) throw new Error('A deck cannot go inside itself.');
-		if (to.toLowerCase() === DEVICES_DIR || to.toLowerCase() === this.history().toLowerCase()) throw new Error('That name is reserved.');
+		if (this.isReservedDeck(to)) throw new Error('That name is reserved.');
 		// a change of case only is the same deck, not a clash
 		if (to.toLowerCase() !== from.toLowerCase() && this.deckParts(to).length) throw new Error('A deck with that name already exists there.');
 		const parts = this.deckParts(from);
@@ -233,6 +269,7 @@ export class Store {
 	async moveCard(card: Card, deck: string): Promise<void> {
 		const to = this.path(`${deck}.md`);
 		if (!card.id || card.file === to) return;
+		if (this.isReservedDeck(deck)) throw new Error('That deck name is reserved.');
 		const fresh = this.cards.find((c) => c.id === card.id) ?? card;
 		const block = serializeCard({ ...fresh, topics: [deck.split('/').join(' > ')] });
 		const file = this.app.vault.getAbstractFileByPath(to);

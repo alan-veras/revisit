@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { dailyLine, renderDay, sessions, sessionsByDay, updateDaily } from '../src/core/history';
+import { cardLink, dailyLine, historyFolder, keepsSession, renderDay, sessions, sessionsByDay, shortText, updateDaily } from '../src/core/history';
 import { mergeLogs, parseLogLines } from '../src/store/data';
 import type { Card, RevlogEntry } from '../src/core/types';
 
@@ -126,30 +126,123 @@ describe('writeHistory', () => {
 			},
 		} as never;
 	}
-	const store = (log: RevlogEntry[]) =>
+	/** `disk` is what the log files hold now; `log` is the store's copy in memory */
+	const store = (disk: RevlogEntry[], fail = '') =>
 		({
-			log,
+			log: [],
+			readAllLogs: () => Promise.resolve(disk),
+			historyDays: () => Promise.resolve([...files.keys()].filter((k) => k.startsWith('R/History/')).map((k) => k.slice(10, -3))),
 			cards: [card('aaaaaa', 'Question one')],
 			historyDir: 'R/History',
-			writeHistoryFile: (p: string, t: string) => Promise.resolve(void files.set(p, t)),
+			writeHistoryFile: (p: string, t: string) => (fail && p.includes(fail) ? Promise.reject(new Error('File already exists')) : Promise.resolve(void files.set(p, t))),
 		}) as never;
 	let files = new Map<string, string>();
 	// stands in for moment: enough for this template
 	const formatDay = (day: string, template: string) => template.replace('YYYY-MM-DD', day).replace('YYYY', day.slice(0, 4)).replace('[Daily Log]', 'Daily Log');
 	const o = { lang: 'en' as const, dailyPath: 'bujo/YYYY/[Daily Log]/YYYY-MM-DD', dailyHeading: 'Revisit', formatDay };
+	const daily = 'bujo/2026/Daily Log/2026-11-29.md';
 
 	it('writes every day, updates dailies that exist and never creates one', async () => {
-		files = new Map([['bujo/2026/Daily Log/2026-11-29.md', '# 29\n\n## Kairos\n\n- 06h30 Bible\n']]);
+		files = new Map([[daily, '# 29\n\n## Kairos\n\n- 06h30 Bible\n']]);
 		const log = [e('aaaaaa', '2026-11-28T12:00:00Z'), e('aaaaaa', '2026-11-29T12:00:00Z'), e('zzzzzz', '2026-11-29T12:01:00Z')];
-		const n = await writeHistory(fakeApp(files), store(log), o);
-		expect(n).toBe(2);
-		expect([...files.keys()].sort()).toEqual(['R/History/2026-11-28.md', 'R/History/2026-11-29.md', 'bujo/2026/Daily Log/2026-11-29.md']);
-		expect(files.get('bujo/2026/Daily Log/2026-11-29.md')).toBe('# 29\n\n## Kairos\n\n- 06h30 Bible\n\n## Revisit\n\n- [[R/History/2026-11-29|Cards reviewed today]]: 1 session, 2 cards\n');
+		const r = await writeHistory(fakeApp(files), store(log), o);
+		expect(r).toEqual({ days: 2, dailies: 1, failed: [] });
+		expect([...files.keys()].sort()).toEqual(['R/History/2026-11-28.md', 'R/History/2026-11-29.md', daily]);
+		expect(files.get(daily)).toBe('# 29\n\n## Kairos\n\n- 06h30 Bible\n\n## Revisit\n\n- [[R/History/2026-11-29|Cards reviewed today]]: 1 session, 2 cards\n');
 	});
 
 	it('leaves dailies alone when the path is empty', async () => {
 		files = new Map([['2026-11-29.md', 'x']]);
 		await writeHistory(fakeApp(files), store([e('aaaaaa', '2026-11-29T12:00:00Z')]), { ...o, dailyPath: '' });
 		expect(files.get('2026-11-29.md')).toBe('x');
+	});
+
+	it('C1: uses the logs on disk, with lines another device synced during the session', async () => {
+		files = new Map();
+		const disk = [e('aaaaaa', '2026-11-29T12:00:00Z', { dev: 'devices/a' }), e('bbbbbb', '2026-11-29T12:00:30Z', { dev: 'devices/b' })];
+		await writeHistory(fakeApp(files), store(disk), o, ['2026-11-29']);
+		expect((files.get('R/History/2026-11-29.md') ?? '').match(/^## /gm)).toHaveLength(2);
+	});
+
+	it('C2: a day undone to nothing keeps only its title and loses its daily line', async () => {
+		files = new Map([
+			['R/History/2026-11-29.md', '# 29 November 2026\n\n## 09:00, 1 min, 1 card\n\n- x · Good\n'],
+			[daily, '# 29\n\n## Revisit\n\n- [[R/History/2026-11-29|Cards reviewed today]]: 1 session, 1 card\n- my note\n'],
+		]);
+		await writeHistory(fakeApp(files), store([]), o, ['2026-11-29']);
+		expect(files.get('R/History/2026-11-29.md')).toBe('# 29 November 2026\n');
+		expect(files.get(daily)).toBe('# 29\n\n## Revisit\n\n- my note\n');
+		// Rebuild finds it too, from the file left in the folder
+		files.set('R/History/2026-11-29.md', 'stale');
+		await writeHistory(fakeApp(files), store([]), o);
+		expect(files.get('R/History/2026-11-29.md')).toBe('# 29 November 2026\n');
+	});
+
+	it('C6: one day failing does not stop the others, and is reported', async () => {
+		files = new Map();
+		const log = [e('aaaaaa', '2026-11-27T12:00:00Z'), e('aaaaaa', '2026-11-28T12:00:00Z'), e('aaaaaa', '2026-11-29T12:00:00Z')];
+		const r = await writeHistory(fakeApp(files), store(log, '2026-11-28'), o);
+		expect(r.days).toBe(2);
+		expect(r.failed).toEqual(['2026-11-28: File already exists']);
+		expect([...files.keys()].sort()).toEqual(['R/History/2026-11-27.md', 'R/History/2026-11-29.md']);
+	});
+});
+
+describe('C3: Keep going', () => {
+	it('carries the session on the same day after a short stop only', () => {
+		const at = Date.parse('2026-11-29T20:00:00Z');
+		expect(keepsSession('2026-11-29', at, at + 5 * 60_000)).toBe(true);
+		expect(keepsSession('2026-11-29', at, at + 11 * 60_000)).toBe(false);
+		// 02:59Z on the 30th is 23:59 of the 29th; 03:01Z is the 30th in Fortaleza
+		const late = Date.parse('2026-11-30T02:59:00Z');
+		expect(keepsSession('2026-11-29', late, late + 2 * 60_000)).toBe(false);
+	});
+
+	it('a session id that crosses midnight is split by day in the history', () => {
+		const days = sessionsByDay([e('a', '2026-11-30T02:55:00Z', { s: 'x' }), e('b', '2026-11-30T03:05:00Z', { s: 'x' })]);
+		expect([...days.keys()]).toEqual(['2026-11-29', '2026-11-30']);
+	});
+});
+
+describe('C5: daily heading', () => {
+	const target = 'R/History/2026-11-29';
+	const line = `- [[${target}|Cards reviewed today]]: 1 session, 3 cards`;
+
+	it('ignores headings in code blocks and frontmatter', () => {
+		const text = '---\ntitle: x\n---\n```\n## Revisit\n```\n';
+		expect(updateDaily(text, 'Revisit', target, line)).toBe(`${text}\n## Revisit\n\n${line}\n`);
+	});
+
+	it('a heading ending in # matches, and #s typed in the setting are dropped', () => {
+		const text = '## C#\n\n- a\n';
+		expect(updateDaily(text, 'C#', target, line)).toBe(`## C#\n\n- a\n${line}\n`);
+		expect(updateDaily(updateDaily(text, 'C#', target, line), 'C#', target, line)).toBe(`## C#\n\n- a\n${line}\n`);
+		expect(updateDaily('', '## Revisão', target, line)).toBe(`## Revisão\n\n${line}\n`);
+	});
+
+	it('goes before subheadings and rules of the section', () => {
+		expect(updateDaily('# Revisit\n\n- a\n\n## Kairos\n- b\n', 'Revisit', target, line)).toBe(`# Revisit\n\n- a\n${line}\n\n## Kairos\n- b\n`);
+		expect(updateDaily('## Revisit\n- a\n\n---\nfooter\n', 'Revisit', target, line)).toBe(`## Revisit\n- a\n${line}\n\n---\nfooter\n`);
+	});
+
+	it('keeps CRLF line ends', () => {
+		const text = `## Revisit\r\n\r\n- [[${target}|old]]: 1 session, 1 card\r\n- b\r\n`;
+		expect(updateDaily(text, 'Revisit', target, line)).toBe(`## Revisit\r\n\r\n${line}\r\n- b\r\n`);
+	});
+});
+
+describe('links (S2)', () => {
+	it('keeps single brackets, drops %% and links odd paths with markdown', () => {
+		expect(shortText('What is arr[0]?')).toBe('What is arr[0]?');
+		expect(shortText('a %%hidden%% b')).toBe('a hidden b');
+		expect(shortText('ends in [x]')).toBe('ends in [x] ');
+		expect(cardLink('R/C#/Notes.md', 'abc123', 'Q [1]')).toBe('[Q \\[1\\]](<R/C#/Notes.md#^abc123>)');
+		expect(cardLink('R/AWS.md', 'abc123', 'Q')).toBe('[[R/AWS#^abc123|Q]]');
+	});
+
+	it('the history folder setting falls back on empty, . or .. parts (S5)', () => {
+		expect(historyFolder(' /Histórico/ ', 'History')).toBe('Histórico');
+		expect(historyFolder('a/../b', 'History')).toBe('History');
+		expect(historyFolder('', 'History')).toBe('History');
 	});
 });

@@ -11,6 +11,13 @@ export interface HistoryOptions {
 	formatDay: (day: string, template: string) => string;
 }
 
+export interface HistoryResult {
+	days: number;
+	dailies: number;
+	/** `day: reason` of each day that could not be written */
+	failed: string[];
+}
+
 /** The daily note of `day`, with `.md`, or null when the setting is empty. */
 export function dailyNotePath(o: Pick<HistoryOptions, 'dailyPath' | 'formatDay'>, day: string): string | null {
 	const template = o.dailyPath.trim();
@@ -20,23 +27,33 @@ export function dailyNotePath(o: Pick<HistoryOptions, 'dailyPath' | 'formatDay'>
 }
 
 /**
- * Writes the history file of each day (all days of the log when none are given) and the line of each
- * daily note that exists. Daily notes are never created. Returns how many days were written.
+ * Writes the history file of each day (when none are given: every day of the log and every day file already
+ * there) and the line of each daily note that exists; daily notes are never created. The logs are read from disk
+ * first, so lines another device synced during a session count. A day left with no review (all undone) keeps
+ * only its title and loses its daily line. A day that fails does not stop the others.
  */
-export async function writeHistory(app: App, store: Store, o: HistoryOptions, days?: string[]): Promise<number> {
-	const byDay = sessionsByDay(store.log);
-	let written = 0;
-	for (const day of days ?? [...byDay.keys()]) {
-		const list = byDay.get(day);
-		if (!list?.length) continue;
-		const target = `${store.historyDir}/${day}`;
-		await store.writeHistoryFile(`${target}.md`, renderDay(day, list, store.cards, o.lang));
-		written++;
-		const path = dailyNotePath(o, day);
-		const daily = path ? app.vault.getFileByPath(path) : null;
-		if (!daily) continue;
-		const line = dailyLine(target, list, o.lang);
-		await app.vault.process(daily, (text) => updateDaily(text, o.dailyHeading.trim() || 'Revisit', target, line));
+export async function writeHistory(app: App, store: Store, o: HistoryOptions, days?: string[]): Promise<HistoryResult> {
+	const byDay = sessionsByDay(await store.readAllLogs());
+	const existing = new Set(await store.historyDays());
+	const all = days ?? [...new Set([...byDay.keys(), ...existing])].sort();
+	const result: HistoryResult = { days: 0, dailies: 0, failed: [] };
+	for (const day of all) {
+		try {
+			const list = byDay.get(day) ?? [];
+			const target = `${store.historyDir}/${day}`;
+			// no review and no file: nothing to write
+			if (!list.length && !existing.has(day)) continue;
+			await store.writeHistoryFile(`${target}.md`, renderDay(day, list, store.cards, o.lang));
+			result.days++;
+			const path = dailyNotePath(o, day);
+			const daily = path ? app.vault.getFileByPath(path) : null;
+			if (!daily) continue;
+			const line = list.length ? dailyLine(target, list, o.lang) : null;
+			await app.vault.process(daily, (text) => updateDaily(text, o.dailyHeading, target, line));
+			result.dailies++;
+		} catch (e) {
+			result.failed.push(`${day}: ${e instanceof Error ? e.message : String(e)}`);
+		}
 	}
-	return written;
+	return result;
 }

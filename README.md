@@ -108,7 +108,11 @@ When a session ends (by itself, with Esc or with *End session*), Revisit writes 
 - [[Revisit/AWS#^lk7q2a|What does kubectl rollout undo do?]] · Good
 ```
 
-The file is rebuilt whole from the review logs of all devices every time, so every device writes the same text and it is never the source of anything: delete it and `Rebuild history` brings it back, together with every past day. Sessions from before 1.5.0 are told apart by pauses of more than 10 minutes.
+The file is rebuilt whole from the review logs of all devices, read from disk each time, so devices that have synced write the same text (with the same time zone and language) and it is never the source of anything: delete it and `Rebuild history` brings it back, together with every past day. A session that goes on past midnight, or after more than 10 minutes on the Done screen, counts as a new one; sessions from before 1.5.0 are told apart by pauses of more than 10 minutes. *N cards* counts each card once per session, and each highlight of a cloze as its own card.
+
+Only `YYYY-MM-DD.md` files without cards belong to the history: other files in that folder are decks like any other, and a day file that holds cards is never overwritten. A deck cannot be named like a day file of the history.
+
+Two devices reviewing the same day before they sync each write their own version of that day's file and daily line, so the sync tool may keep a conflict copy; the next session or `Rebuild history` after syncing writes the full day again. Update Revisit on every device before relying on the history: older versions list the history files as empty decks.
 
 With *Daily note path* set, the daily note of that day, if it exists, gets one line under the *Daily heading* section (added at the end of the note when missing): `- [[Revisit/History/2026-11-29|Cards reviewed today]]: 3 sessions, 37 cards`. Only that line is ever changed; daily notes are never created.
 

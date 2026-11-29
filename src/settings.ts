@@ -1,6 +1,7 @@
-import { App, PluginSettingTab, SettingDefinitionItem } from 'obsidian';
+import { App, moment, normalizePath, PluginSettingTab, SettingDefinitionItem } from 'obsidian';
 import type { HistoryLang } from './core/history';
 import type RevisitPlugin from './main';
+import { dailyNotePath } from './store/history';
 
 export interface RevisitSettings {
 	folder: string;
@@ -30,6 +31,7 @@ export class RevisitSettingTab extends PluginSettingTab {
 	}
 
 	getSettingDefinitions(): SettingDefinitionItem[] {
+		const today = dailyNotePath({ dailyPath: this.plugin.settings.dailyPath, formatDay: (_, t) => normalizePath(moment().format(t)) }, '');
 		return [
 			{
 				type: 'group',
@@ -62,7 +64,7 @@ export class RevisitSettingTab extends PluginSettingTab {
 					},
 					{
 						name: 'Daily note path',
-						desc: "Date format of your daily notes, without .md, for example YYYY/[Daily]/YYYY-MM-DD. Daily notes that exist get one line with the day's reviews. Empty turns it off.",
+						desc: `Date format of your daily notes, without .md, for example YYYY/[Daily]/YYYY-MM-DD. Daily notes that exist get one line with the day's reviews. Empty turns it off.${today ? ` Today: ${today}` : ''}`,
 						control: { type: 'text', key: 'dailyPath', placeholder: 'YYYY-MM-DD' },
 					},
 					{
