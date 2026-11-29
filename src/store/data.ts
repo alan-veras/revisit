@@ -22,6 +22,7 @@ function toEntry(raw: Record<string, unknown>): RevlogEntry {
 	};
 	const state = raw.state ?? raw.estado;
 	if (state !== undefined) entry.state = Number(state);
+	if (typeof raw.s === 'string' && raw.s) entry.s = raw.s;
 	return entry;
 }
 
@@ -57,6 +58,9 @@ export function newDeviceId(random: () => number = Math.random): string {
 	const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
 	return Array.from({ length: 6 }, () => chars[Math.floor(random() * chars.length)]).join('');
 }
+
+/** Short id of a review session, written on each of its log lines. */
+export const newSessionId = (random: () => number = Math.random): string => newDeviceId(random);
 
 const reviewedAt = (s: CardState | undefined): number => {
 	const t = s?.fsrs?.last_review ? Date.parse(s.fsrs.last_review) : NaN;

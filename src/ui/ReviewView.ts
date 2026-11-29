@@ -3,10 +3,12 @@ import { browseOrder } from '../core/browse';
 import { childDecks, crumbs, deckName, deckOf, groupDecks, inDeck, nearestDeck, parentDeck, subdeckName } from '../core/decks';
 import { estimateMinutes, parseMinutes } from '../core/estimate';
 import { minutesLeft, shiftClock } from '../core/pause';
+import { dayOf, keepsSession } from '../core/history';
 import { freshCard, isNew, toStored } from '../core/scheduler';
 import { buildItems, buildQueue, extraQueue, faces, itemsFor, nextCardLabel, QueueItem } from '../core/queue';
 import { GRADES, Grade, Card, CardState } from '../core/types';
 import type RevisitPlugin from '../main';
+import { newSessionId } from '../store/data';
 import { DeckPicker } from './DeckPicker';
 import { CardGrid, GridCard } from './CardGrid';
 
@@ -53,6 +55,8 @@ interface Undo {
 	gen: number;
 	before: CardState | undefined;
 	fsrs: QueueItem['fsrs'];
+	/** the local day of the grade: an undo rewrites that day's history */
+	day: string;
 }
 
 /** One view, three moments: Decks (home: pick what, then how long), Review, Done. */
@@ -79,6 +83,14 @@ export class ReviewView extends ItemView {
 	private flipped = false;
 	private shownAt = 0;
 	private startedAt = 0;
+	/** id written on every grade of the session (Keep going carries it on), and the day it began */
+	private session = '';
+	private sessionDay = '';
+	private lastGradeAt = 0;
+	/** days of grades undone since the session began: written again with it, even when the session moved on to today */
+	private undoneDays = new Set<string>();
+	/** the grade or undo being written: the history waits for it */
+	private saving: Promise<unknown> = Promise.resolve();
 	private endsAt = 0;
 	/** when the review was paused; 0 while it runs */
 	private pausedAt = 0;
@@ -344,7 +356,13 @@ export class ReviewView extends ItemView {
 		this.minutes = minutes;
 		this.index = 0;
 		this.gen++;
+		// Keep going past midnight or after a long stop on Done is a session of its own (for the history only)
+		if (!more || !keepsSession(this.sessionDay, this.lastGradeAt, Date.now())) {
+			this.session = newSessionId();
+			this.sessionDay = dayOf(Date.now());
+		}
 		if (!more) {
+			this.undoneDays.clear();
 			this.graded.clear();
 			this.undo = [];
 			this.waiting = [];
@@ -447,6 +465,7 @@ export class ReviewView extends ItemView {
 
 	/** Leaves a session, started by mistake or not, for the deck it started from. Grades given are saved already. */
 	private endSession(): void {
+		this.saveHistory();
 		this.graded.clear();
 		this.undo = [];
 		this.waiting = [];
@@ -597,10 +616,10 @@ export class ReviewView extends ItemView {
 		// scheduled from the moment of the grade: a card left open for a while is not dated back
 		const now = new Date();
 		const next = this.plugin.scheduler.preview(item.fsrs ?? freshCard(now), now)[grade].card;
-		const entry = { id: item.key, t: now.toISOString(), grade, seconds: Math.round((Date.now() - this.shownAt) / 1000), type: item.card.type, new: isNew(item.fsrs), extra: false, state: item.fsrs?.state ?? 0 };
+		const entry = { id: item.key, t: now.toISOString(), grade, seconds: Math.round((Date.now() - this.shownAt) / 1000), type: item.card.type, new: isNew(item.fsrs), extra: false, state: item.fsrs?.state ?? 0, s: this.session };
 		const before = store.state[item.key];
 		store.setEntry(item.key, { ...before, st: before?.st ?? 'active', fsrs: toStored(next) });
-		const undo: Undo = { item, index: this.index, gen: this.gen, before, fsrs: item.fsrs };
+		const undo: Undo = { item, index: this.index, gen: this.gen, before, fsrs: item.fsrs, day: dayOf(now.getTime()) };
 		item.fsrs = next;
 		// a card still due today waits for its time (Again 1m, Hard 6m), never earlier
 		const end = new Date();
@@ -609,9 +628,14 @@ export class ReviewView extends ItemView {
 		this.undo.push(undo);
 		this.graded.set(item.key, (this.graded.get(item.key) ?? 0) + 1);
 		this.index++;
-		try {
+		this.lastGradeAt = now.getTime();
+		const save = (async () => {
 			await store.saveState();
 			await store.appendLog(entry);
+		})();
+		this.saving = save.catch(() => undefined);
+		try {
+			await save;
 		} catch (e) {
 			new Notice(`Revisit: could not save the grade (${e instanceof Error ? e.message : String(e)}).`);
 		} finally {
@@ -625,6 +649,7 @@ export class ReviewView extends ItemView {
 		if (this.busy || this.pausedAt || (this.mode !== 'review' && this.mode !== 'done')) return;
 		const u = this.undo.pop();
 		if (!u) return;
+		this.undoneDays.add(u.day);
 		this.busy = true;
 		const { store } = this.plugin;
 		this.waiting = this.waiting.filter((it) => it.key !== u.item.key);
@@ -638,9 +663,13 @@ export class ReviewView extends ItemView {
 		const n = (this.graded.get(u.item.key) ?? 1) - 1;
 		if (n) this.graded.set(u.item.key, n);
 		else this.graded.delete(u.item.key);
-		try {
+		const save = (async () => {
 			await store.saveState();
 			await store.popLog(u.item.key);
+		})();
+		this.saving = save.catch(() => undefined);
+		try {
+			await save;
 		} catch (e) {
 			new Notice(`Revisit: could not undo (${e instanceof Error ? e.message : String(e)}).`);
 		} finally {
@@ -721,7 +750,17 @@ export class ReviewView extends ItemView {
 	// ---- Done ----
 
 	private finish(): void {
+		this.saveHistory();
 		this.show('done');
+	}
+
+	/** The history file of the session's day (and of today, past midnight) and the daily line. */
+	private saveHistory(): void {
+		if (!this.sessionDay) return;
+		// a grade still being saved (Esc right after it) is in the log first
+		const days = [...new Set([this.sessionDay, dayOf(Date.now()), ...this.undoneDays])];
+		const undone = [...this.undoneDays];
+		void this.saving.then(() => this.plugin.writeHistory(days, undone));
 	}
 
 	private drawDone(root: HTMLElement): void {
@@ -934,12 +973,14 @@ export class ReviewView extends ItemView {
 
 	private moveCard(card: Card): void {
 		const own = deckOf(card.file ?? '', this.base);
+		const reserved = (d: string) => this.plugin.store.isReservedDeck(d);
 		new DeckPicker(this.app, this.allDecks().filter((d) => d !== own), (deck) => {
+			if (this.plugin.store.isReservedDeck(deck)) return void new Notice('Revisit: that name is reserved.');
 			void this.plugin.store.moveCard(card, deck).then(
 				() => this.redrawDeck(),
 				(e: unknown) => new Notice(`Revisit: could not move the card (${e instanceof Error ? e.message : String(e)}).`),
 			);
-		}).open();
+		}, '', reserved).open();
 	}
 
 	private async deleteFromGrid(card: Card): Promise<void> {
@@ -1002,7 +1043,7 @@ export class ReviewView extends ItemView {
 	/** A new deck under `parent` ('' is the top). Only the name is asked: the file is born with the first card saved, so cancelling leaves nothing behind. */
 	private askDeck(parent: string): void {
 		this.askName(parent ? `New subdeck in ${deckName(parent)}` : 'New deck', '', 'Continue', (name) => {
-			if (!parent && name.toLowerCase() === 'devices') return void new Notice('Revisit: that name is reserved.');
+			if (this.plugin.store.isReservedDeck(parent ? `${parent}/${name}` : name)) return void new Notice('Revisit: that name is reserved.');
 			// a name already taken, whatever its case, means that deck
 			const known = childDecks(this.deckPaths(), parent);
 			const same = known.find((d) => d.name.toLowerCase() === name.toLowerCase());
@@ -1052,7 +1093,7 @@ export class ReviewView extends ItemView {
 		const targets = this.allDecks().filter((d) => !inDeck(d, deck) && d !== parentDeck(deck));
 		if (parentDeck(deck)) targets.unshift('');
 		const move = (to: string) => this.relocateDeck(deck, to ? `${to}/${deckName(deck)}` : deckName(deck));
-		new DeckPicker(this.app, targets, move, 'Top level').open();
+		new DeckPicker(this.app, targets, move, 'Top level', (to) => this.plugin.store.isReservedDeck(`${to}/${deckName(deck)}`)).open();
 	}
 
 	private askDeleteDeck(deck: string): void {
@@ -1082,6 +1123,7 @@ export class ReviewView extends ItemView {
 	}
 
 	async onClose(): Promise<void> {
+		if (this.mode === 'review') this.saveHistory();
 		window.clearTimeout(this.disarm);
 		this.pausedAt = 0;
 		this.contentEl.removeClass('is-paused');

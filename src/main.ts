@@ -1,10 +1,12 @@
-import { debounce, MarkdownView, normalizePath, Notice, Plugin, TAbstractFile, TFile, TFolder, WorkspaceLeaf } from 'obsidian';
+import { debounce, MarkdownView, moment, normalizePath, Notice, Plugin, TAbstractFile, TFile, TFolder, WorkspaceLeaf } from 'obsidian';
 import { buildItems, buildQueue } from './core/queue';
 import { Scheduler } from './core/scheduler';
 import type { Card } from './core/types';
 import { deckFor, sourceLink } from './core/format';
 import { Store } from './store/store';
 import { isConflictPath } from './store/data';
+import { historyFolder } from './core/history';
+import { HistoryResult, writeHistory } from './store/history';
 import { DEFAULT_SETTINGS, RevisitSettings, RevisitSettingTab } from './settings';
 import { CreateModal, Draft } from './ui/CreateModal';
 import { ReviewView, VIEW_TYPE_REVIEW } from './ui/ReviewView';
@@ -16,14 +18,28 @@ export default class RevisitPlugin extends Plugin {
 	/** data.json as read, so keys of older versions survive a save */
 	private rawData: Record<string, unknown> = {};
 	private statusEl: HTMLElement | null = null;
+	/** history writes run one at a time */
+	private writing: Promise<unknown> = Promise.resolve();
 
 	async onload(): Promise<void> {
 		this.rawData = ((await this.loadData()) as Record<string, unknown> | null) ?? {};
 		const folder = typeof this.rawData.folder === 'string' && this.rawData.folder ? this.rawData.folder : DEFAULT_SETTINGS.folder;
 		const retention = Number(this.rawData.retention);
-		this.settings = { folder, retention: retention >= 0.7 && retention <= 0.95 ? retention : DEFAULT_SETTINGS.retention };
+		const text = (key: string, fallback: string) => (typeof this.rawData[key] === 'string' ? this.rawData[key] : fallback);
+		this.settings = {
+			folder,
+			retention: retention >= 0.7 && retention <= 0.95 ? retention : DEFAULT_SETTINGS.retention,
+			historyFolder: text('historyFolder', DEFAULT_SETTINGS.historyFolder),
+			historyLang: this.rawData.historyLang === 'pt' ? 'pt' : 'en',
+			dailyPath: text('dailyPath', DEFAULT_SETTINGS.dailyPath),
+			dailyHeading: text('dailyHeading', DEFAULT_SETTINGS.dailyHeading),
+		};
 		this.scheduler = new Scheduler(this.settings.retention);
-		this.store = new Store(this.app, () => this.settings.folder);
+		this.store = new Store(
+			this.app,
+			() => this.settings.folder,
+			() => historyFolder(this.settings.historyFolder, DEFAULT_SETTINGS.historyFolder),
+		);
 
 		this.registerView(VIEW_TYPE_REVIEW, (leaf: WorkspaceLeaf) => new ReviewView(leaf, this));
 		this.addSettingTab(new RevisitSettingTab(this.app, this));
@@ -35,6 +51,15 @@ export default class RevisitPlugin extends Plugin {
 		this.addCommand({ id: 'review', name: 'Review', callback: () => void this.openReview() });
 		this.addCommand({ id: 'new-card', name: 'New card', callback: () => void this.createFromEditor() });
 		this.addCommand({ id: 'decks', name: 'Decks', callback: () => void this.openDecks() });
+		this.addCommand({
+			id: 'rebuild-history',
+			name: 'Rebuild history',
+			callback: () =>
+				void this.writeHistory().then((r) => {
+					const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+					if (r) new Notice(`Revisit: history rebuilt, ${count(r.days, 'day')} and ${count(r.dailies, 'daily note')}.`);
+				}),
+		});
 		this.registerEvent(
 			this.app.workspace.on('editor-menu', (menu, editor) => {
 				const title = editor.getSelection() ? 'New card from selection' : 'New card';
@@ -79,6 +104,29 @@ export default class RevisitPlugin extends Plugin {
 	private cardsMoved(): void {
 		this.updateStatus();
 		this.views().forEach((v) => v.cardsMoved());
+	}
+
+	/**
+	 * The history files of `days` (every day when none are given) and their daily note lines.
+	 * Returns what was written, or null when it failed as a whole; failed days get a notice.
+	 */
+	writeHistory(days?: string[], emptyable: string[] = []): Promise<HistoryResult | null> {
+		const { historyLang: lang, dailyPath, dailyHeading } = this.settings;
+		const run = this.writing.then(() =>
+			writeHistory(this.app, this.store, { lang, dailyPath, dailyHeading, formatDay: (day, template) => normalizePath(moment(day, 'YYYY-MM-DD').format(template)) }, days, emptyable),
+		);
+		const done = run.then(
+			(r) => {
+				if (r.failed.length) new Notice(`Revisit: could not write the history of ${r.failed.join('; ')}.`);
+				return r;
+			},
+			(e: unknown) => {
+				new Notice(`Revisit: could not write the history (${e instanceof Error ? e.message : String(e)}).`);
+				return null;
+			},
+		);
+		this.writing = done;
+		return done;
 	}
 
 	async saveSettings(): Promise<void> {

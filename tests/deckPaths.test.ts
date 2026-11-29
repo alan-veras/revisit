@@ -42,7 +42,7 @@ describe('deckPaths', () => {
 	});
 
 	it('a new deck with the name of an empty one, in another case, is that deck', () => {
-		const store = { cards: [], emptyFiles: ['R/Social.md'] };
+		const store = { cards: [], emptyFiles: ['R/Social.md'], isReservedDeck: () => false };
 		let target = '';
 		const view = Object.assign(Object.create(ReviewView.prototype) as object, {
 			plugin: { store, settings: { folder: 'R' } },
@@ -78,6 +78,7 @@ describe('deckPaths', () => {
 			cards: [{ id: 'lsus001', type: 'basic', front: 'q', back: 'a', file: 'R/Social.md' }],
 			state: { lsus001: { st: 'suspended' } },
 			log: [],
+			isReservedDeck: () => false,
 			emptyFiles: ['R/Falar.md'],
 			renameDeck: (from: string, to: string) => (renamed.push(`${from} > ${to}`), Promise.resolve()),
 		};
