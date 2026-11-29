@@ -99,7 +99,7 @@ export function sessions(log: RevlogEntry[]): Session[] {
 		const device = e.dev ?? '';
 		let key: string;
 		if (e.s) {
-			key = `${device}\0${e.s}\0${dayOf(t)}`;
+			key = `${device}\0${e.s}\0${dayOf(shownAt(e))}`;
 			lastOld.delete(device);
 		} else {
 			const prev = lastOld.get(device);
@@ -159,12 +159,39 @@ function describe(key: string, cards: Map<string, Card>): { card: Card; front: s
 	return { card, front };
 }
 
+const dateOf = (day: string): Date => {
+	const [y, m, d] = day.split('-').map(Number);
+	return new Date(y ?? 0, (m ?? 1) - 1, d ?? 1);
+};
+
+const escapeRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * True when `text` is what `renderDay` writes for `day`, in any language (or is empty): the only files the history
+ * may rewrite. A note someone wrote, even with a date for a name, is never one.
+ */
+export function isGeneratedDay(text: string, day: string): boolean {
+	const lines = text.split(/\r?\n/).filter((l) => l.trim());
+	if (!lines.length) return true;
+	const langs = Object.values(LABELS);
+	if (!langs.some((L) => lines[0] === `# ${L.title(dateOf(day), L.months)}`)) return false;
+	const counts = langs.flatMap((L) => L.card).map(escapeRe).join('|');
+	const session = new RegExp(`^## \\d{2}(?::|h)\\d{2}, \\d+ min, \\d+ (?:${counts})$`);
+	const grades = langs.flatMap((L) => L.grades).map(escapeRe).join('|');
+	const item = new RegExp(` · (?:${grades}|\\d+)$`);
+	let inSession = false;
+	for (const l of lines.slice(1)) {
+		if (session.test(l)) inSession = true;
+		else if (!inSession || !l.startsWith('- ') || !item.test(l)) return false;
+	}
+	return true;
+}
+
 /** The history file of one day: always built whole from the log, so every device writes the same text. */
 export function renderDay(day: string, list: Session[], cards: Card[], lang: HistoryLang = 'en'): string {
 	const L = LABELS[lang];
 	const byId = new Map(cards.filter((c) => c.id).map((c) => [c.id as string, c]));
-	const [y, m, d] = day.split('-').map(Number);
-	const out = [`# ${L.title(new Date(y ?? 0, (m ?? 1) - 1, d ?? 1), L.months)}`];
+	const out = [`# ${L.title(dateOf(day), L.months)}`];
 	for (const s of list) {
 		const minutes = Math.max(1, Math.round((s.end - s.start) / 60_000));
 		out.push('', `## ${L.time(new Date(s.start))}, ${minutes} min, ${L.count(cardCount([s]), ...L.card)}`, '');
@@ -197,7 +224,7 @@ interface LineInfo {
 }
 
 /** Headings and breaks of a note; the frontmatter and fenced code have none. */
-function scan(lines: string[]): LineInfo[] {
+function scan(lines: string[]): { info: LineInfo[]; open: boolean } {
 	const out: LineInfo[] = lines.map(() => ({ level: 0, title: '', rule: false }));
 	let i = 0;
 	if (lines[0]?.trim() === '---') {
@@ -223,7 +250,7 @@ function scan(lines: string[]): LineInfo[] {
 			info.title = h[2] ?? '';
 		} else info.rule = breakRe.test(l);
 	}
-	return out;
+	return { info: out, open: !!fence };
 }
 
 /** The heading as typed in the setting, without the `#`s someone may type. */
@@ -232,46 +259,64 @@ export function cleanHeading(heading: string): string {
 }
 
 /**
- * Puts `line` in the section `heading` of a daily note: replaces the line that links to `target`, or adds it at
- * the end of the section's own text (before any subheading or `---`); with no such section, one is added at the
- * end of the note. A null `line` takes the note's own line out. Nothing else changes.
+ * Puts `line` in the section `heading` of a daily note: replaces the note's own line (the one that links to
+ * `target`) wherever it is, or adds it at the end of the section's own text (before any subheading or `---`); with
+ * no such section, one is added at the end of the note, unless the note ends inside an open code block. A null
+ * `line` takes the note's own line out. Line ends are kept line by line; nothing else changes.
  */
 export function updateDaily(text: string, heading: string, target: string, line: string | null): string {
-	const crlf = text.includes('\r\n');
-	const out = update(crlf ? text.replace(/\r\n/g, '\n') : text, cleanHeading(heading) || 'Revisit', target, line);
-	return crlf ? out.replace(/\n/g, '\r\n') : out;
+	const raw = text.split('\n');
+	const rows = raw.map((l) => ({ text: l.endsWith('\r') ? l.slice(0, -1) : l, cr: l.endsWith('\r') }));
+	const crlf = rows.filter((r) => r.cr).length * 2 > raw.length - 1;
+	const out = update(rows, cleanHeading(heading) || 'Revisit', target, line, crlf);
+	return out ? out.map((r) => r.text + (r.cr ? '\r' : '')).join('\n') : text;
 }
 
-function update(text: string, heading: string, target: string, line: string | null): string {
-	const lines = text.split('\n');
-	const info = scan(lines);
+interface Row {
+	text: string;
+	cr: boolean;
+}
+
+/** The rows changed, or null when nothing changes. */
+function update(rows: Row[], heading: string, target: string, line: string | null, crlf: boolean): Row[] | null {
+	const row = (text: string): Row => ({ text, cr: crlf });
+	const { info, open } = scan(rows.map((r) => r.text));
+	const mine = (l: string) => l.includes(`[[${target}|`) || l.includes(`[[${target}]]`);
+	const own = rows.findIndex((r) => mine(r.text));
+	if (own >= 0) {
+		if (line === null) rows.splice(own, 1);
+		else if (rows[own]?.text === line) return null;
+		else (rows[own] as Row).text = line;
+		return rows;
+	}
+	if (line === null) return null;
 	const at = info.findIndex((h) => h.level > 0 && h.title === heading);
 	if (at < 0) {
-		if (line === null) return text;
-		const body = text.replace(/\n+$/, '');
-		return `${body}${body ? '\n\n' : ''}## ${heading}\n\n${line}\n`;
+		// a section added inside an open code block would not be found next time
+		if (open) return null;
+		// a last line with no newline after it gets one, in the note's style
+		const bare = !!rows[rows.length - 1]?.text;
+		while (rows.length && !rows[rows.length - 1]?.text.trim()) rows.pop();
+		const last = rows[rows.length - 1];
+		if (last && bare) last.cr = crlf;
+		rows.push(...(rows.length ? [row('')] : []), row(`## ${heading}`), row(''), row(line), { text: '', cr: false });
+		return rows;
 	}
 	const level = info[at]?.level ?? 1;
 	let end = at + 1;
-	while (end < lines.length && !((info[end]?.level ?? 0) > 0 && (info[end]?.level ?? 0) <= level)) end++;
-	const mine = (l: string) => l.includes(`[[${target}|`) || l.includes(`[[${target}]]`);
-	for (let i = at + 1; i < end; i++) {
-		if (!mine(lines[i] ?? '')) continue;
-		if (line === null) lines.splice(i, 1);
-		else if (lines[i] === line) return text;
-		else lines[i] = line;
-		return lines.join('\n');
-	}
-	if (line === null) return text;
+	while (end < rows.length && !((info[end]?.level ?? 0) > 0 && (info[end]?.level ?? 0) <= level)) end++;
 	// the section's own text ends at its first subheading or break
 	let limit = at + 1;
 	while (limit < end && !(info[limit]?.level || info[limit]?.rule)) limit++;
 	let last = limit - 1;
-	while (last > at && !(lines[last] ?? '').trim()) last--;
-	const add = last === at ? ['', line] : [line];
-	const next = lines[last + 1];
+	while (last > at && !rows[last]?.text.trim()) last--;
+	const add = last === at ? [row(''), row(line)] : [row(line)];
+	const next = rows[last + 1];
 	// a blank line stays before what follows, and the note ends with a newline
-	if (next === undefined || next.trim()) add.push('');
-	lines.splice(last + 1, 0, ...add);
-	return lines.join('\n');
+	if (next === undefined) {
+		(rows[last] as Row).cr = crlf;
+		add.push({ text: '', cr: false });
+	} else if (next.text.trim()) add.push(row(''));
+	rows.splice(last + 1, 0, ...add);
+	return rows;
 }

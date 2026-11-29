@@ -27,22 +27,23 @@ export function dailyNotePath(o: Pick<HistoryOptions, 'dailyPath' | 'formatDay'>
 }
 
 /**
- * Writes the history file of each day (when none are given: every day of the log and every day file already
- * there) and the line of each daily note that exists; daily notes are never created. The logs are read from disk
- * first, so lines another device synced during a session count. A day left with no review (all undone) keeps
- * only its title and loses its daily line. A day that fails does not stop the others.
+ * Writes the history file of each day (when none are given: every day of the log) and the line of each daily note that exists; daily notes are never created. The logs are read from disk
+ * first, so lines another device synced during a session count. A day a session asks for that has no review left
+ * (all undone) keeps only its title and loses its daily line. Only files Revisit wrote are replaced; any other is
+ * reported in `failed`. A day that fails does not stop the others.
  */
 export async function writeHistory(app: App, store: Store, o: HistoryOptions, days?: string[]): Promise<HistoryResult> {
 	const byDay = sessionsByDay(await store.readAllLogs());
 	const existing = new Set(await store.historyDays());
-	const all = days ?? [...new Set([...byDay.keys(), ...existing])].sort();
+	const all = days ?? [...byDay.keys()].sort();
 	const result: HistoryResult = { days: 0, dailies: 0, failed: [] };
 	for (const day of all) {
 		try {
 			const list = byDay.get(day) ?? [];
 			const target = `${store.historyDir}/${day}`;
-			// no review and no file: nothing to write
-			if (!list.length && !existing.has(day)) continue;
+			// a day with no review is emptied only when a session asks for it (an undo): a Rebuild could be running
+			// before another device's log has synced, and must not wipe that day
+			if (!list.length && (!days || !existing.has(day))) continue;
 			await store.writeHistoryFile(`${target}.md`, renderDay(day, list, store.cards, o.lang));
 			result.days++;
 			const path = dailyNotePath(o, day);

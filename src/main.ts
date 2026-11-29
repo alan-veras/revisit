@@ -70,7 +70,7 @@ export default class RevisitPlugin extends Plugin {
 			void this.refresh();
 			// a card file edited by hand is read again
 			const changed = (f: unknown) => {
-				if (!(f instanceof TFile) || !f.path.startsWith(normalizePath(this.settings.folder) + '/') || isConflictPath(f.path) || this.store.isHistoryDay(f.path)) return;
+				if (!(f instanceof TFile) || !f.path.startsWith(normalizePath(this.settings.folder) + '/') || isConflictPath(f.path)) return;
 				if (this.store.isDevicePath(f.path)) this.reloadShared(f.path);
 				else if (f.extension === 'md') void this.store.loadCards().then(() => this.updateStatus());
 			};
@@ -81,7 +81,7 @@ export default class RevisitPlugin extends Plugin {
 			const reload = debounce(() => void this.store.loadCards().then(() => this.cardsMoved()), 100, true);
 			const moved = (f: TAbstractFile, oldPath = f.path) => {
 				const base = normalizePath(this.settings.folder);
-				const paths = [f.path, oldPath].filter((p) => (p === base || p.startsWith(base + '/')) && !this.store.isHistoryDay(p));
+				const paths = [f.path, oldPath].filter((p) => p === base || p.startsWith(base + '/'));
 				if (!paths.length || !(f instanceof TFolder || paths.some((p) => p.endsWith('.md') || this.store.isDevicePath(p)))) return;
 				const device = paths.find((p) => this.store.isDevicePath(p));
 				if (device) this.reloadShared(device);

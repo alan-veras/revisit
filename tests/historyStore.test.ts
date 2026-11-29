@@ -61,13 +61,13 @@ describe('B1: the history folder holds decks too', () => {
 	it('never overwrites a day file that holds cards, indexed or not', async () => {
 		const files = new Map([['R/History/2026-11-29.md', CARD], ['R/History/2026-11-30.md', 'Front: X\nBack: Y ^lxxxx1\n']]);
 		const store = new Store(fakeApp(files, new Set(['R/History/2026-11-30.md'])), () => 'R', () => 'History');
-		await expect(store.writeHistoryFile('R/History/2026-11-29.md', '# day\n')).rejects.toThrow('holds cards');
-		await expect(store.writeHistoryFile('R/History/2026-11-30.md', '# day\n')).rejects.toThrow('holds cards');
+		await expect(store.writeHistoryFile('R/History/2026-11-29.md', '# day\n')).rejects.toThrow('left as it is');
+		await expect(store.writeHistoryFile('R/History/2026-11-30.md', '# day\n')).rejects.toThrow('left as it is');
 		expect(files.get('R/History/2026-11-29.md')).toBe(CARD);
 	});
 
 	it('C6: a day file that arrived by sync and is not indexed yet is written through the adapter', async () => {
-		const files = new Map([['R/History/2026-11-29.md', '# old\n']]);
+		const files = new Map([['R/History/2026-11-29.md', '# 29 November 2026\n']]);
 		const store = new Store(fakeApp(files, new Set(['R/History/2026-11-29.md'])), () => 'R', () => 'History');
 		await store.writeHistoryFile('R/History/2026-11-29.md', '# new\n');
 		expect(files.get('R/History/2026-11-29.md')).toBe('# new\n');
@@ -81,5 +81,35 @@ describe('B1: the history folder holds decks too', () => {
 		expect(store.isReservedDeck('History')).toBe(false);
 		await expect(store.addCard({ id: null, type: 'Question', front: 'q', back: 'a', topics: ['History > 2026-11-29'], source: '' })).rejects.toThrow('reserved');
 		await expect(store.renameDeck('AWS', 'History/2026-11-29')).rejects.toThrow('reserved');
+	});
+
+	it('R1: a note with a date for a name, not written by Revisit, is a deck and is never replaced', async () => {
+		const note = '# 14 July 1789\n\nThe Bastille.\n';
+		const draft = 'Some notes\n\nFront: a draft with no back\n';
+		const ours = '# 29 November 2026\n\n## 09:00, 1 min, 1 card\n\n- [[R/AWS#^labc12|Q]] · Good\n';
+		const files = new Map([
+			['R/History/1789-07-14.md', note],
+			['R/History/2026-11-28.md', draft],
+			['R/History/2026-11-29.md', ours],
+		]);
+		const store = new Store(fakeApp(files), () => 'R', () => 'History');
+		await store.loadCards();
+		expect(store.emptyFiles.sort()).toEqual(['R/History/1789-07-14.md', 'R/History/2026-11-28.md']);
+		expect(await store.historyDays()).toEqual(['2026-11-29']);
+		await expect(store.writeHistoryFile('R/History/1789-07-14.md', '# 14 July 1789\n')).rejects.toThrow('left as it is');
+		await expect(store.writeHistoryFile('R/History/2026-11-28.md', '# 28 November 2026\n')).rejects.toThrow('left as it is');
+		await store.writeHistoryFile('R/History/2026-11-29.md', '# 29 November 2026\n');
+		expect(files.get('R/History/1789-07-14.md')).toBe(note);
+		expect(files.get('R/History/2026-11-28.md')).toBe(draft);
+		expect(files.get('R/History/2026-11-29.md')).toBe('# 29 November 2026\n');
+	});
+
+	it('R3: a deck someone named like a day still takes new cards', async () => {
+		const files = new Map([['R/History/2026-11-28.md', 'Front: Q\nBack: A ^lqqqq1\n']]);
+		const app = fakeApp(files) as { vault: { getAbstractFileByPath: (p: string) => unknown; getFileByPath: (p: string) => unknown } };
+		app.vault.getAbstractFileByPath = (p: string) => app.vault.getFileByPath(p);
+		const store = new Store(app as never, () => 'R', () => 'History');
+		await store.addCard({ id: null, type: 'Question', front: 'q2', back: 'a2', topics: [], source: '' }, 'History/2026-11-28');
+		expect(files.get('R/History/2026-11-28.md')).toContain('q2');
 	});
 });

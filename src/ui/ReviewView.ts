@@ -55,6 +55,8 @@ interface Undo {
 	gen: number;
 	before: CardState | undefined;
 	fsrs: QueueItem['fsrs'];
+	/** the local day of the grade: an undo rewrites that day's history */
+	day: string;
 }
 
 /** One view, three moments: Decks (home: pick what, then how long), Review, Done. */
@@ -85,6 +87,8 @@ export class ReviewView extends ItemView {
 	private session = '';
 	private sessionDay = '';
 	private lastGradeAt = 0;
+	/** days of grades undone since the session began: written again with it, even when the session moved on to today */
+	private undoneDays = new Set<string>();
 	/** the grade or undo being written: the history waits for it */
 	private saving: Promise<unknown> = Promise.resolve();
 	private endsAt = 0;
@@ -358,6 +362,7 @@ export class ReviewView extends ItemView {
 			this.sessionDay = dayOf(Date.now());
 		}
 		if (!more) {
+			this.undoneDays.clear();
 			this.graded.clear();
 			this.undo = [];
 			this.waiting = [];
@@ -614,7 +619,7 @@ export class ReviewView extends ItemView {
 		const entry = { id: item.key, t: now.toISOString(), grade, seconds: Math.round((Date.now() - this.shownAt) / 1000), type: item.card.type, new: isNew(item.fsrs), extra: false, state: item.fsrs?.state ?? 0, s: this.session };
 		const before = store.state[item.key];
 		store.setEntry(item.key, { ...before, st: before?.st ?? 'active', fsrs: toStored(next) });
-		const undo: Undo = { item, index: this.index, gen: this.gen, before, fsrs: item.fsrs };
+		const undo: Undo = { item, index: this.index, gen: this.gen, before, fsrs: item.fsrs, day: dayOf(now.getTime()) };
 		item.fsrs = next;
 		// a card still due today waits for its time (Again 1m, Hard 6m), never earlier
 		const end = new Date();
@@ -644,6 +649,7 @@ export class ReviewView extends ItemView {
 		if (this.busy || this.pausedAt || (this.mode !== 'review' && this.mode !== 'done')) return;
 		const u = this.undo.pop();
 		if (!u) return;
+		this.undoneDays.add(u.day);
 		this.busy = true;
 		const { store } = this.plugin;
 		this.waiting = this.waiting.filter((it) => it.key !== u.item.key);
@@ -752,7 +758,7 @@ export class ReviewView extends ItemView {
 	private saveHistory(): void {
 		if (!this.sessionDay) return;
 		// a grade still being saved (Esc right after it) is in the log first
-		const days = [...new Set([this.sessionDay, dayOf(Date.now())])];
+		const days = [...new Set([this.sessionDay, dayOf(Date.now()), ...this.undoneDays])];
 		void this.saving.then(() => this.plugin.writeHistory(days));
 	}
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cardLink, dailyLine, historyFolder, keepsSession, renderDay, sessions, sessionsByDay, shortText, updateDaily } from '../src/core/history';
+import { cardLink, dailyLine, historyFolder, isGeneratedDay, keepsSession, renderDay, sessions, sessionsByDay, shortText, updateDaily } from '../src/core/history';
 import { mergeLogs, parseLogLines } from '../src/store/data';
 import type { Card, RevlogEntry } from '../src/core/types';
 
@@ -172,10 +172,13 @@ describe('writeHistory', () => {
 		await writeHistory(fakeApp(files), store([]), o, ['2026-11-29']);
 		expect(files.get('R/History/2026-11-29.md')).toBe('# 29 November 2026\n');
 		expect(files.get(daily)).toBe('# 29\n\n## Revisit\n\n- my note\n');
-		// Rebuild finds it too, from the file left in the folder
-		files.set('R/History/2026-11-29.md', 'stale');
+	});
+
+	it('R5: a Rebuild never empties a day (its log may not have synced yet)', async () => {
+		const day = '# 29 November 2026\n\n## 09:00, 1 min, 1 card\n\n- x · Good\n';
+		files = new Map([['R/History/2026-11-29.md', day]]);
 		await writeHistory(fakeApp(files), store([]), o);
-		expect(files.get('R/History/2026-11-29.md')).toBe('# 29 November 2026\n');
+		expect(files.get('R/History/2026-11-29.md')).toBe(day);
 	});
 
 	it('C6: one day failing does not stop the others, and is reported', async () => {
@@ -244,5 +247,46 @@ describe('links (S2)', () => {
 		expect(historyFolder(' /Histórico/ ', 'History')).toBe('Histórico');
 		expect(historyFolder('a/../b', 'History')).toBe('History');
 		expect(historyFolder('', 'History')).toBe('History');
+	});
+});
+
+describe('R1: only files the history wrote', () => {
+	const cards = [card('aaaaaa', 'Q one')];
+	it('recognises its own output in both languages, and nothing else', () => {
+		const list = sessions([e('aaaaaa', '2026-11-29T12:00:00Z'), e('gone11', '2026-11-29T12:01:00Z', { grade: 1 })]);
+		expect(isGeneratedDay(renderDay('2026-11-29', list, cards), '2026-11-29')).toBe(true);
+		expect(isGeneratedDay(renderDay('2026-11-29', list, cards, 'pt'), '2026-11-29')).toBe(true);
+		expect(isGeneratedDay(renderDay('2026-11-29', [], cards), '2026-11-29')).toBe(true);
+		expect(isGeneratedDay('', '2026-11-29')).toBe(true);
+		// another day's title, a note under the right title, a list before any session
+		expect(isGeneratedDay(renderDay('2026-11-28', list, cards), '2026-11-29')).toBe(false);
+		expect(isGeneratedDay('# 29 November 2026\n\nMy notes about this day.\n', '2026-11-29')).toBe(false);
+		expect(isGeneratedDay('# 29 November 2026\n\n- buy bread\n', '2026-11-29')).toBe(false);
+		expect(isGeneratedDay('# 14 July 1789\n\nThe Bastille.\n', '1789-07-14')).toBe(false);
+	});
+});
+
+describe('R2, R6, R7', () => {
+	const target = 'R/History/2026-11-29';
+	const line = `- [[${target}|Cards reviewed today]]: 1 session, 3 cards`;
+
+	it('R2: a note ending in an open code block gets no section, and its own line is found anywhere', () => {
+		const open = '# Day\n\n```\nsome code\n';
+		expect(updateDaily(open, 'Revisit', target, line)).toBe(open);
+		const inside = `# Day\n\n\`\`\`\n## Revisit\n\n- [[${target}|Cards reviewed today]]: 1 session, 1 card\n`;
+		expect(updateDaily(inside, 'Revisit', target, line)).toBe(inside.replace('1 session, 1 card', '1 session, 3 cards'));
+		expect(updateDaily(updateDaily(inside, 'Revisit', target, line), 'Revisit', target, line).match(/## Revisit/g)).toHaveLength(1);
+	});
+
+	it('R6: mixed line ends are kept line by line', () => {
+		const text = '# Day\r\n- a\n\n## Revisit\n\n- b\r\n';
+		expect(updateDaily(text, 'Revisit', target, line)).toBe(`# Day\r\n- a\n\n## Revisit\n\n- b\r\n${line}\n`);
+	});
+
+	it('R7: a card shown before midnight and graded after stays in the session of the day before', () => {
+		// 02:58Z on the 30th is 23:58 of the 29th in Fortaleza
+		const list = sessions([e('a', '2026-11-30T02:58:00Z', { s: 'x', seconds: 5 }), e('b', '2026-11-30T03:00:30Z', { s: 'x', seconds: 60 })]);
+		expect(list).toHaveLength(1);
+		expect(sessionsByDay(list.flatMap((x) => x.entries)).has('2026-11-30')).toBe(false);
 	});
 });
