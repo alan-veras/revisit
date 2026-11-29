@@ -67,6 +67,17 @@ describe('store with two devices', () => {
 		expect(changed.every((k) => k.startsWith('R/devices/cccccc/'))).toBe(true);
 		expect(changed.length).toBeGreaterThan(0);
 	});
+	it('tags each line with its device folder when reading, and writes the session but never the device', async () => {
+		const s = new Store(fakeApp(new Map(files), 'dddddd'), () => 'R');
+		await s.loadShared();
+		// a1 was taken back and c1 added by the tests above
+		expect(s.log.map((e) => [e.id, e.dev])).toEqual([['old', ''], ['b1', 'devices/bbbbbb'], ['b2', 'devices/bbbbbb'], ['c1', 'devices/cccccc']]);
+		const app = fakeApp(files, 'dddddd') as { vault: { adapter: { read: (p: string) => Promise<string> } } };
+		const s2 = new Store(app as never, () => 'R');
+		await s2.appendLog({ id: 'd1', t: '2026-11-07T10:00:00Z', grade: 3, seconds: 1, type: 'Question', new: false, extra: false, s: 'k2m4p6', dev: 'x' });
+		expect(await app.vault.adapter.read('R/devices/dddddd/review-log.jsonl')).toBe('{"id":"d1","t":"2026-11-07T10:00:00Z","grade":3,"seconds":1,"type":"Question","new":false,"extra":false,"s":"k2m4p6"}\n');
+		expect(s2.log[0]?.dev).toBe('devices/dddddd');
+	});
 });
 
 describe('own state layer', () => {

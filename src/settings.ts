@@ -1,12 +1,21 @@
 import { App, PluginSettingTab, SettingDefinitionItem } from 'obsidian';
+import type { HistoryLang } from './core/history';
 import type RevisitPlugin from './main';
 
 export interface RevisitSettings {
 	folder: string;
 	retention: number;
+	/** inside the cards folder */
+	historyFolder: string;
+	historyLang: HistoryLang;
+	/** moment format, without `.md`; empty: no daily line */
+	dailyPath: string;
+	dailyHeading: string;
 }
 
-export const DEFAULT_SETTINGS: RevisitSettings = { folder: 'Revisit', retention: 0.9 };
+export const DEFAULT_SETTINGS: RevisitSettings = { folder: 'Revisit', retention: 0.9, historyFolder: 'History', historyLang: 'en', dailyPath: '', dailyHeading: 'Revisit' };
+
+const TEXT_KEYS = ['historyFolder', 'dailyPath', 'dailyHeading'] as const;
 
 export class RevisitSettingTab extends PluginSettingTab {
 	/** the folder being typed: it only counts once typing stops, so a half-typed parent folder is never read (nor given card ids) */
@@ -37,6 +46,32 @@ export class RevisitSettingTab extends PluginSettingTab {
 					},
 				],
 			},
+			{
+				type: 'group',
+				heading: 'History',
+				items: [
+					{
+						name: 'History folder',
+						desc: 'Inside the cards folder. Each day gets a file with its sessions, rebuilt from the review log.',
+						control: { type: 'text', key: 'historyFolder', placeholder: DEFAULT_SETTINGS.historyFolder },
+					},
+					{
+						name: 'Language',
+						desc: 'Of the history files and the daily note line.',
+						control: { type: 'dropdown', key: 'historyLang', options: { en: 'English', pt: 'Português' } },
+					},
+					{
+						name: 'Daily note path',
+						desc: "Date format of your daily notes, without .md, for example YYYY/[Daily]/YYYY-MM-DD. Daily notes that exist get one line with the day's reviews. Empty turns it off.",
+						control: { type: 'text', key: 'dailyPath', placeholder: 'YYYY-MM-DD' },
+					},
+					{
+						name: 'Daily heading',
+						desc: 'The section of the daily note that holds the line. Added at the end of the note when missing.',
+						control: { type: 'text', key: 'dailyHeading', placeholder: DEFAULT_SETTINGS.dailyHeading },
+					},
+				],
+			},
 		];
 	}
 
@@ -58,6 +93,9 @@ export class RevisitSettingTab extends PluginSettingTab {
 			}, 1000);
 			return;
 		} else if (key === 'retention') s.retention = Math.min(95, Math.max(70, Number(value) || 90)) / 100;
+		else if (key === 'historyLang') s.historyLang = value === 'pt' ? 'pt' : 'en';
+		// kept as typed (a space in the middle of a path is being typed); trimmed where used
+		else if ((TEXT_KEYS as readonly string[]).includes(key)) s[key as (typeof TEXT_KEYS)[number]] = String(value);
 		await this.plugin.saveSettings();
 	}
 

@@ -3,10 +3,12 @@ import { browseOrder } from '../core/browse';
 import { childDecks, crumbs, deckName, deckOf, groupDecks, inDeck, nearestDeck, parentDeck, subdeckName } from '../core/decks';
 import { estimateMinutes, parseMinutes } from '../core/estimate';
 import { minutesLeft, shiftClock } from '../core/pause';
+import { dayOf } from '../core/history';
 import { freshCard, isNew, toStored } from '../core/scheduler';
 import { buildItems, buildQueue, extraQueue, faces, itemsFor, nextCardLabel, QueueItem } from '../core/queue';
 import { GRADES, Grade, Card, CardState } from '../core/types';
 import type RevisitPlugin from '../main';
+import { newSessionId } from '../store/data';
 import { DeckPicker } from './DeckPicker';
 import { CardGrid, GridCard } from './CardGrid';
 
@@ -79,6 +81,9 @@ export class ReviewView extends ItemView {
 	private flipped = false;
 	private shownAt = 0;
 	private startedAt = 0;
+	/** id written on every grade of the session (Keep going carries it on), and the day it began */
+	private session = '';
+	private sessionDay = '';
 	private endsAt = 0;
 	/** when the review was paused; 0 while it runs */
 	private pausedAt = 0;
@@ -345,6 +350,8 @@ export class ReviewView extends ItemView {
 		this.index = 0;
 		this.gen++;
 		if (!more) {
+			this.session = newSessionId();
+			this.sessionDay = dayOf(Date.now());
 			this.graded.clear();
 			this.undo = [];
 			this.waiting = [];
@@ -447,6 +454,7 @@ export class ReviewView extends ItemView {
 
 	/** Leaves a session, started by mistake or not, for the deck it started from. Grades given are saved already. */
 	private endSession(): void {
+		this.saveHistory();
 		this.graded.clear();
 		this.undo = [];
 		this.waiting = [];
@@ -597,7 +605,7 @@ export class ReviewView extends ItemView {
 		// scheduled from the moment of the grade: a card left open for a while is not dated back
 		const now = new Date();
 		const next = this.plugin.scheduler.preview(item.fsrs ?? freshCard(now), now)[grade].card;
-		const entry = { id: item.key, t: now.toISOString(), grade, seconds: Math.round((Date.now() - this.shownAt) / 1000), type: item.card.type, new: isNew(item.fsrs), extra: false, state: item.fsrs?.state ?? 0 };
+		const entry = { id: item.key, t: now.toISOString(), grade, seconds: Math.round((Date.now() - this.shownAt) / 1000), type: item.card.type, new: isNew(item.fsrs), extra: false, state: item.fsrs?.state ?? 0, s: this.session };
 		const before = store.state[item.key];
 		store.setEntry(item.key, { ...before, st: before?.st ?? 'active', fsrs: toStored(next) });
 		const undo: Undo = { item, index: this.index, gen: this.gen, before, fsrs: item.fsrs };
@@ -721,7 +729,14 @@ export class ReviewView extends ItemView {
 	// ---- Done ----
 
 	private finish(): void {
+		this.saveHistory();
 		this.show('done');
+	}
+
+	/** The history file of the session's day (and of today, past midnight) and the daily line. */
+	private saveHistory(): void {
+		if (!this.sessionDay) return;
+		void this.plugin.writeHistory([...new Set([this.sessionDay, dayOf(Date.now())])]);
 	}
 
 	private drawDone(root: HTMLElement): void {
@@ -1082,6 +1097,7 @@ export class ReviewView extends ItemView {
 	}
 
 	async onClose(): Promise<void> {
+		if (this.mode === 'review') this.saveHistory();
 		window.clearTimeout(this.disarm);
 		this.pausedAt = 0;
 		this.contentEl.removeClass('is-paused');

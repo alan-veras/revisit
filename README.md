@@ -96,10 +96,30 @@ Source: [[CKA study plan]] ^lk7q2a
 
 `==highlights==` in the front of a `Type: Cloze` card make one card per highlight. The schedule lives in `state.json` and every grade in `review-log.jsonl`, in the same folder. Files from earlier versions (including cards of the old Reference and Problem types) are read as they are and kept untouched.
 
+## History
+
+When a session ends (by itself, with Esc or with *End session*), Revisit writes the day's file in the history folder, `Revisit/History/2026-11-29.md`: one section per session, with its time, length and cards, then each card graded, in order, with its grade and a link to the card in its deck.
+
+```
+# 29 November 2026
+
+## 12:05, 10 min, 12 cards
+
+- [[Revisit/AWS#^lk7q2a|What does kubectl rollout undo do?]] · Good
+```
+
+The file is rebuilt whole from the review logs of all devices every time, so every device writes the same text and it is never the source of anything: delete it and `Rebuild history` brings it back, together with every past day. Sessions from before 1.5.0 are told apart by pauses of more than 10 minutes.
+
+With *Daily note path* set, the daily note of that day, if it exists, gets one line under the *Daily heading* section (added at the end of the note when missing): `- [[Revisit/History/2026-11-29|Cards reviewed today]]: 3 sessions, 37 cards`. Only that line is ever changed; daily notes are never created.
+
 ## Settings
 
 - **Cards folder.** Where the card files, `state.json` and `review-log.jsonl` live. Default `Revisit`.
 - **Desired retention.** 70 to 95%, default 90%. Higher means more reviews.
+- **History folder.** Inside the cards folder. Default `History`.
+- **Language.** Of the history files and the daily line: English or Português.
+- **Daily note path.** The date format of your daily notes, without `.md`, as in [moment](https://momentjs.com/docs/#/displaying/format/): `YYYY-MM-DD`, or `Journal/YYYY/[Daily]/YYYY-MM-DD`. Empty (the default) leaves daily notes alone.
+- **Daily heading.** The section of the daily note that holds the line. Default `Revisit`.
 
 ## Install
 

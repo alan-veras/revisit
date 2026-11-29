@@ -40,6 +40,10 @@ export interface RevlogEntry {
 	new: boolean;
 	extra: boolean;
 	state?: number;
+	/** the session it was graded in (lines of versions before 1.5.0 have none) */
+	s?: string;
+	/** device folder the line was read from; set when reading, never written */
+	dev?: string;
 }
 
 export type Grade = 1 | 2 | 3 | 4;

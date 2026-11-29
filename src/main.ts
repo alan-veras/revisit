@@ -1,10 +1,11 @@
-import { debounce, MarkdownView, normalizePath, Notice, Plugin, TAbstractFile, TFile, TFolder, WorkspaceLeaf } from 'obsidian';
+import { debounce, MarkdownView, moment, normalizePath, Notice, Plugin, TAbstractFile, TFile, TFolder, WorkspaceLeaf } from 'obsidian';
 import { buildItems, buildQueue } from './core/queue';
 import { Scheduler } from './core/scheduler';
 import type { Card } from './core/types';
 import { deckFor, sourceLink } from './core/format';
 import { Store } from './store/store';
 import { isConflictPath } from './store/data';
+import { writeHistory } from './store/history';
 import { DEFAULT_SETTINGS, RevisitSettings, RevisitSettingTab } from './settings';
 import { CreateModal, Draft } from './ui/CreateModal';
 import { ReviewView, VIEW_TYPE_REVIEW } from './ui/ReviewView';
@@ -16,14 +17,28 @@ export default class RevisitPlugin extends Plugin {
 	/** data.json as read, so keys of older versions survive a save */
 	private rawData: Record<string, unknown> = {};
 	private statusEl: HTMLElement | null = null;
+	/** history writes run one at a time */
+	private writing: Promise<unknown> = Promise.resolve();
 
 	async onload(): Promise<void> {
 		this.rawData = ((await this.loadData()) as Record<string, unknown> | null) ?? {};
 		const folder = typeof this.rawData.folder === 'string' && this.rawData.folder ? this.rawData.folder : DEFAULT_SETTINGS.folder;
 		const retention = Number(this.rawData.retention);
-		this.settings = { folder, retention: retention >= 0.7 && retention <= 0.95 ? retention : DEFAULT_SETTINGS.retention };
+		const text = (key: string, fallback: string) => (typeof this.rawData[key] === 'string' ? this.rawData[key] : fallback);
+		this.settings = {
+			folder,
+			retention: retention >= 0.7 && retention <= 0.95 ? retention : DEFAULT_SETTINGS.retention,
+			historyFolder: text('historyFolder', DEFAULT_SETTINGS.historyFolder),
+			historyLang: this.rawData.historyLang === 'pt' ? 'pt' : 'en',
+			dailyPath: text('dailyPath', DEFAULT_SETTINGS.dailyPath),
+			dailyHeading: text('dailyHeading', DEFAULT_SETTINGS.dailyHeading),
+		};
 		this.scheduler = new Scheduler(this.settings.retention);
-		this.store = new Store(this.app, () => this.settings.folder);
+		this.store = new Store(
+			this.app,
+			() => this.settings.folder,
+			() => this.settings.historyFolder.trim().replace(/^\/+|\/+$/g, '') || DEFAULT_SETTINGS.historyFolder,
+		);
 
 		this.registerView(VIEW_TYPE_REVIEW, (leaf: WorkspaceLeaf) => new ReviewView(leaf, this));
 		this.addSettingTab(new RevisitSettingTab(this.app, this));
@@ -35,6 +50,14 @@ export default class RevisitPlugin extends Plugin {
 		this.addCommand({ id: 'review', name: 'Review', callback: () => void this.openReview() });
 		this.addCommand({ id: 'new-card', name: 'New card', callback: () => void this.createFromEditor() });
 		this.addCommand({ id: 'decks', name: 'Decks', callback: () => void this.openDecks() });
+		this.addCommand({
+			id: 'rebuild-history',
+			name: 'Rebuild history',
+			callback: () =>
+				void this.writeHistory().then((n) => {
+					if (n !== null) new Notice(`Revisit: history rebuilt, ${n} ${n === 1 ? 'day' : 'days'}.`);
+				}),
+		});
 		this.registerEvent(
 			this.app.workspace.on('editor-menu', (menu, editor) => {
 				const title = editor.getSelection() ? 'New card from selection' : 'New card';
@@ -45,7 +68,7 @@ export default class RevisitPlugin extends Plugin {
 			void this.refresh();
 			// a card file edited by hand is read again
 			const changed = (f: unknown) => {
-				if (!(f instanceof TFile) || !f.path.startsWith(normalizePath(this.settings.folder) + '/') || isConflictPath(f.path)) return;
+				if (!(f instanceof TFile) || !f.path.startsWith(normalizePath(this.settings.folder) + '/') || isConflictPath(f.path) || this.store.isHistoryPath(f.path)) return;
 				if (this.store.isDevicePath(f.path)) this.reloadShared(f.path);
 				else if (f.extension === 'md') void this.store.loadCards().then(() => this.updateStatus());
 			};
@@ -56,7 +79,7 @@ export default class RevisitPlugin extends Plugin {
 			const reload = debounce(() => void this.store.loadCards().then(() => this.cardsMoved()), 100, true);
 			const moved = (f: TAbstractFile, oldPath = f.path) => {
 				const base = normalizePath(this.settings.folder);
-				const paths = [f.path, oldPath].filter((p) => p === base || p.startsWith(base + '/'));
+				const paths = [f.path, oldPath].filter((p) => (p === base || p.startsWith(base + '/')) && !this.store.isHistoryPath(p));
 				if (!paths.length || !(f instanceof TFolder || paths.some((p) => p.endsWith('.md') || this.store.isDevicePath(p)))) return;
 				const device = paths.find((p) => this.store.isDevicePath(p));
 				if (device) this.reloadShared(device);
@@ -79,6 +102,23 @@ export default class RevisitPlugin extends Plugin {
 	private cardsMoved(): void {
 		this.updateStatus();
 		this.views().forEach((v) => v.cardsMoved());
+	}
+
+	/**
+	 * The history files of `days` (every day of the log when none are given) and their daily note lines.
+	 * Returns the days written, or null when it failed.
+	 */
+	writeHistory(days?: string[]): Promise<number | null> {
+		const { historyLang: lang, dailyPath, dailyHeading } = this.settings;
+		const run = this.writing.then(() =>
+			writeHistory(this.app, this.store, { lang, dailyPath, dailyHeading, formatDay: (day, template) => normalizePath(moment(day, 'YYYY-MM-DD').format(template)) }, days),
+		);
+		const done = run.catch((e: unknown) => {
+			new Notice(`Revisit: could not write the history (${e instanceof Error ? e.message : String(e)}).`);
+			return null;
+		});
+		this.writing = done;
+		return done;
 	}
 
 	async saveSettings(): Promise<void> {

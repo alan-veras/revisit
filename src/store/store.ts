@@ -22,6 +22,8 @@ export class Store {
 	constructor(
 		private app: App,
 		private folder: () => string,
+		/** the history folder, inside the Revisit folder: never read as decks */
+		private history: () => string = () => 'History',
 	) {}
 
 	/** this device's id: kept per device (local storage never syncs) */
@@ -46,6 +48,14 @@ export class Store {
 	}
 	private get ownDir(): string {
 		return `${DEVICES_DIR}/${this.deviceId}`;
+	}
+
+	/** the day files of the history: written by Revisit, never cards */
+	isHistoryPath(path: string): boolean {
+		return path.startsWith(`${this.historyDir}/`);
+	}
+	get historyDir(): string {
+		return normalizePath(`${this.base}/${this.history()}`);
 	}
 
 	private get base(): string {
@@ -74,7 +84,8 @@ export class Store {
 		if (!(await this.app.vault.adapter.exists(path))) return [];
 		const parsed = parseLogLines(await this.app.vault.adapter.read(path));
 		if (parsed.bad) new Notice(`Revisit: ${parsed.bad} unreadable line(s) ignored in ${path}.`);
-		return parsed.entries;
+		// the folder tells the devices apart when old lines are grouped into sessions
+		return parsed.entries.map((e) => ({ ...e, dev: dir }));
 	}
 
 	/** Device folders under devices/ (conflict copies skipped). */
@@ -122,7 +133,7 @@ export class Store {
 	}
 
 	private async readCards(): Promise<void> {
-		const files = this.folderFiles().filter((f) => !this.isDevicePath(f.path) && !isConflictPath(f.path));
+		const files = this.folderFiles().filter((f) => !this.isDevicePath(f.path) && !this.isHistoryPath(f.path) && !isConflictPath(f.path));
 		const texts = await Promise.all(files.map((f) => this.app.vault.cachedRead(f)));
 		const taken = new Set<string>();
 		texts.forEach((t) => parseCardFile(t).forEach((c) => c.id && taken.add(c.id)));
@@ -140,6 +151,17 @@ export class Store {
 			if (!cards.length && !file.path.includes('.backup-')) empty.push(file.path);
 		}
 		this.emptyFiles = empty;
+	}
+
+	/** Writes a file of the history, only when its text changed (no needless sync). */
+	async writeHistoryFile(path: string, text: string): Promise<void> {
+		const file = this.app.vault.getFileByPath(path);
+		if (file) {
+			if ((await this.app.vault.read(file)) !== text) await this.app.vault.process(file, () => text);
+			return;
+		}
+		await this.ensureFolder(path);
+		await this.app.vault.create(path, text);
 	}
 
 	private async ensureFolder(path: string): Promise<void> {
@@ -192,7 +214,7 @@ export class Store {
 	async renameDeck(from: string, to: string): Promise<void> {
 		if (from === to) return;
 		if (inDeck(to, from)) throw new Error('A deck cannot go inside itself.');
-		if (to.toLowerCase() === DEVICES_DIR) throw new Error('That name is reserved.');
+		if (to.toLowerCase() === DEVICES_DIR || to.toLowerCase() === this.history().toLowerCase()) throw new Error('That name is reserved.');
 		// a change of case only is the same deck, not a clash
 		if (to.toLowerCase() !== from.toLowerCase() && this.deckParts(to).length) throw new Error('A deck with that name already exists there.');
 		const parts = this.deckParts(from);
@@ -255,9 +277,11 @@ export class Store {
 	}
 
 	async appendLog(entry: RevlogEntry): Promise<void> {
-		this.log.push(entry);
+		const line: RevlogEntry = { ...entry };
+		delete line.dev;
+		this.log.push({ ...line, dev: this.ownDir });
 		await this.ensureFolder(this.ownLog);
-		await this.app.vault.adapter.append(this.ownLog, JSON.stringify(entry) + '\n');
+		await this.app.vault.adapter.append(this.ownLog, JSON.stringify(line) + '\n');
 	}
 
 	/** Takes back the last line of THIS device's log (undo) when it is the grade of `id`; every other line keeps its bytes. */
