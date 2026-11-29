@@ -221,20 +221,23 @@ interface LineInfo {
 	title: string;
 	/** a thematic break (`---`) outside code */
 	rule: boolean;
+	/** in the frontmatter or a fenced code block */
+	code: boolean;
 }
 
 /** Headings and breaks of a note; the frontmatter and fenced code have none. */
 function scan(lines: string[]): { info: LineInfo[]; open: boolean } {
-	const out: LineInfo[] = lines.map(() => ({ level: 0, title: '', rule: false }));
+	const out: LineInfo[] = lines.map(() => ({ level: 0, title: '', rule: false, code: false }));
 	let i = 0;
 	if (lines[0]?.trim() === '---') {
 		const close = lines.findIndex((l, k) => k > 0 && (l.trim() === '---' || l.trim() === '...'));
-		if (close > 0) i = close + 1;
+		if (close > 0) for (; i <= close; i++) (out[i] as LineInfo).code = true;
 	}
 	let fence = '';
 	for (; i < lines.length; i++) {
 		const l = lines[i] ?? '';
 		const f = /^ {0,3}(`{3,}|~{3,})/.exec(l);
+		if (fence || f) (out[i] as LineInfo).code = true;
 		if (fence) {
 			if (f && f[1]?.[0] === fence[0] && (f[1]?.length ?? 0) >= fence.length && !l.trim().slice(f[1]?.length ?? 0).trim()) fence = '';
 			continue;
@@ -256,6 +259,16 @@ function scan(lines: string[]): { info: LineInfo[]; open: boolean } {
 /** The heading as typed in the setting, without the `#`s someone may type. */
 export function cleanHeading(heading: string): string {
 	return heading.trim().replace(/^#+[ \t]*/, '').trim();
+}
+
+/** The daily line as `dailyLine` writes it for `target`, in any language, and nothing else. */
+function ownLine(target: string): RegExp {
+	const langs = Object.values(LABELS);
+	const alt = (words: string[]) => [...new Set(words)].map(escapeRe).join('|');
+	const label = alt(langs.map((L) => L.daily));
+	const sessions = alt(langs.flatMap((L) => L.session));
+	const cards = alt(langs.flatMap((L) => L.card));
+	return new RegExp(`^- \\[\\[${escapeRe(target)}\\|(?:${label})\\]\\]: \\d+ (?:${sessions}), \\d+ (?:${cards})$`);
 }
 
 /**
@@ -281,8 +294,19 @@ interface Row {
 function update(rows: Row[], heading: string, target: string, line: string | null, crlf: boolean): Row[] | null {
 	const row = (text: string): Row => ({ text, cr: crlf });
 	const { info, open } = scan(rows.map((r) => r.text));
-	const mine = (l: string) => l.includes(`[[${target}|`) || l.includes(`[[${target}]]`);
-	const own = rows.findIndex((r) => mine(r.text));
+	const mine = ownLine(target);
+	const at = info.findIndex((h) => h.level > 0 && h.title === heading);
+	let own = -1;
+	// only a line exactly as Revisit writes it, outside code: the one in the section first, then anywhere
+	if (at >= 0) {
+		const level = info[at]?.level ?? 1;
+		for (let i = at + 1; i < rows.length && !((info[i]?.level ?? 0) > 0 && (info[i]?.level ?? 0) <= level); i++)
+			if (!info[i]?.code && mine.test(rows[i]?.text ?? '')) {
+				own = i;
+				break;
+			}
+	}
+	if (own < 0) own = rows.findIndex((r, i) => !info[i]?.code && mine.test(r.text));
 	if (own >= 0) {
 		if (line === null) rows.splice(own, 1);
 		else if (rows[own]?.text === line) return null;
@@ -290,7 +314,6 @@ function update(rows: Row[], heading: string, target: string, line: string | nul
 		return rows;
 	}
 	if (line === null) return null;
-	const at = info.findIndex((h) => h.level > 0 && h.title === heading);
 	if (at < 0) {
 		// a section added inside an open code block would not be found next time
 		if (open) return null;

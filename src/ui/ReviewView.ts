@@ -759,7 +759,8 @@ export class ReviewView extends ItemView {
 		if (!this.sessionDay) return;
 		// a grade still being saved (Esc right after it) is in the log first
 		const days = [...new Set([this.sessionDay, dayOf(Date.now()), ...this.undoneDays])];
-		void this.saving.then(() => this.plugin.writeHistory(days));
+		const undone = [...this.undoneDays];
+		void this.saving.then(() => this.plugin.writeHistory(days, undone));
 	}
 
 	private drawDone(root: HTMLElement): void {

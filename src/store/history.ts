@@ -28,11 +28,11 @@ export function dailyNotePath(o: Pick<HistoryOptions, 'dailyPath' | 'formatDay'>
 
 /**
  * Writes the history file of each day (when none are given: every day of the log) and the line of each daily note that exists; daily notes are never created. The logs are read from disk
- * first, so lines another device synced during a session count. A day a session asks for that has no review left
- * (all undone) keeps only its title and loses its daily line. Only files Revisit wrote are replaced; any other is
+ * first, so lines another device synced during a session count. A day in `emptyable` (grades undone there) with no
+ * review left keeps only its title and loses its daily line. Only files Revisit wrote are replaced; any other is
  * reported in `failed`. A day that fails does not stop the others.
  */
-export async function writeHistory(app: App, store: Store, o: HistoryOptions, days?: string[]): Promise<HistoryResult> {
+export async function writeHistory(app: App, store: Store, o: HistoryOptions, days?: string[], emptyable: string[] = []): Promise<HistoryResult> {
 	const byDay = sessionsByDay(await store.readAllLogs());
 	const existing = new Set(await store.historyDays());
 	const all = days ?? [...byDay.keys()].sort();
@@ -41,9 +41,9 @@ export async function writeHistory(app: App, store: Store, o: HistoryOptions, da
 		try {
 			const list = byDay.get(day) ?? [];
 			const target = `${store.historyDir}/${day}`;
-			// a day with no review is emptied only when a session asks for it (an undo): a Rebuild could be running
-			// before another device's log has synced, and must not wipe that day
-			if (!list.length && (!days || !existing.has(day))) continue;
+			// a day with no review is emptied only when the session undid grades of it: another device's log for that
+			// day may not have synced yet, and a Rebuild or a session with no grade must not wipe it
+			if (!list.length && !(emptyable.includes(day) && existing.has(day))) continue;
 			await store.writeHistoryFile(`${target}.md`, renderDay(day, list, store.cards, o.lang));
 			result.days++;
 			const path = dailyNotePath(o, day);

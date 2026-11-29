@@ -114,7 +114,7 @@ Revisit only ever rewrites a `YYYY-MM-DD.md` file it wrote itself (one that read
 
 Two devices reviewing the same day before they sync each write their own version of that day's file and daily line, so the sync tool may keep a conflict copy; the next session or `Rebuild history` after syncing writes the full day again. Update Revisit on every device before relying on the history: older versions list the history files as empty decks.
 
-With *Daily note path* set, the daily note of that day, if it exists, gets one line under the *Daily heading* section (added at the end of the note when missing): `- [[Revisit/History/2026-11-29|Cards reviewed today]]: 3 sessions, 37 cards`. Only that line is ever changed; daily notes are never created.
+With *Daily note path* set, the daily note of that day, if it exists, gets one line under the *Daily heading* section (added at the end of the note when missing): `- [[Revisit/History/2026-11-29|Cards reviewed today]]: 3 sessions, 37 cards`. Only that line, in exactly that form, is ever changed: any other line, even one that links to the history, is left alone. Daily notes are never created.
 
 ## Settings
 

@@ -169,7 +169,7 @@ describe('writeHistory', () => {
 			['R/History/2026-11-29.md', '# 29 November 2026\n\n## 09:00, 1 min, 1 card\n\n- x · Good\n'],
 			[daily, '# 29\n\n## Revisit\n\n- [[R/History/2026-11-29|Cards reviewed today]]: 1 session, 1 card\n- my note\n'],
 		]);
-		await writeHistory(fakeApp(files), store([]), o, ['2026-11-29']);
+		await writeHistory(fakeApp(files), store([]), o, ['2026-11-29'], ['2026-11-29']);
 		expect(files.get('R/History/2026-11-29.md')).toBe('# 29 November 2026\n');
 		expect(files.get(daily)).toBe('# 29\n\n## Revisit\n\n- my note\n');
 	});
@@ -178,6 +178,13 @@ describe('writeHistory', () => {
 		const day = '# 29 November 2026\n\n## 09:00, 1 min, 1 card\n\n- x · Good\n';
 		files = new Map([['R/History/2026-11-29.md', day]]);
 		await writeHistory(fakeApp(files), store([]), o);
+		expect(files.get('R/History/2026-11-29.md')).toBe(day);
+	});
+
+	it('R9: a session with no grade undone never empties a day that has no log lines here yet', async () => {
+		const day = '# 29 November 2026\n\n## 09:00, 1 min, 1 card\n\n- x · Good\n';
+		files = new Map([['R/History/2026-11-29.md', day]]);
+		await writeHistory(fakeApp(files), store([]), o, ['2026-11-29']);
 		expect(files.get('R/History/2026-11-29.md')).toBe(day);
 	});
 
@@ -229,7 +236,7 @@ describe('C5: daily heading', () => {
 	});
 
 	it('keeps CRLF line ends', () => {
-		const text = `## Revisit\r\n\r\n- [[${target}|old]]: 1 session, 1 card\r\n- b\r\n`;
+		const text = `## Revisit\r\n\r\n- [[${target}|Cards reviewed today]]: 1 session, 1 card\r\n- b\r\n`;
 		expect(updateDaily(text, 'Revisit', target, line)).toBe(`## Revisit\r\n\r\n${line}\r\n- b\r\n`);
 	});
 });
@@ -270,12 +277,32 @@ describe('R2, R6, R7', () => {
 	const target = 'R/History/2026-11-29';
 	const line = `- [[${target}|Cards reviewed today]]: 1 session, 3 cards`;
 
-	it('R2: a note ending in an open code block gets no section, and its own line is found anywhere', () => {
+	it('R2: a note ending in an open code block gets no section, and nothing inside code is touched', () => {
 		const open = '# Day\n\n```\nsome code\n';
 		expect(updateDaily(open, 'Revisit', target, line)).toBe(open);
 		const inside = `# Day\n\n\`\`\`\n## Revisit\n\n- [[${target}|Cards reviewed today]]: 1 session, 1 card\n`;
-		expect(updateDaily(inside, 'Revisit', target, line)).toBe(inside.replace('1 session, 1 card', '1 session, 3 cards'));
-		expect(updateDaily(updateDaily(inside, 'Revisit', target, line), 'Revisit', target, line).match(/## Revisit/g)).toHaveLength(1);
+		expect(updateDaily(inside, 'Revisit', target, line)).toBe(inside);
+		const outside = `# Day\n\n- [[${target}|Cards reviewed today]]: 1 session, 1 card\n\n\`\`\`\ncode\n`;
+		expect(updateDaily(outside, 'Revisit', target, line)).toBe(outside.replace('1 session, 1 card', '1 session, 3 cards'));
+	});
+
+	it('R8: lines of mine that link the history stay, in or out of the section; only the exact line is the own one', () => {
+		const note = `- Studied hard, see [[${target}|what I got wrong]] and redo it tomorrow`;
+		const before = `# Day\n\n## Dedications\n\n${note}\n\n## Revisit\n\n- [[${target}]] to check\n- [[${target}|Cartões revisados hoje]]: 2 sessões, 9 cartões\n`;
+		const after = updateDaily(before, 'Revisit', target, line);
+		expect(after).toBe(before.replace('- [[' + target + '|Cartões revisados hoje]]: 2 sessões, 9 cartões', line));
+		// zeroing the day takes out only the own line
+		expect(updateDaily(after, 'Revisit', target, null)).toBe(`# Day\n\n## Dedications\n\n${note}\n\n## Revisit\n\n- [[${target}]] to check\n`);
+		// with no own line yet, the note's lines stay and the section gets one
+		const fresh = `# Day\n\n${note}\n`;
+		expect(updateDaily(fresh, 'Revisit', target, line)).toBe(`${fresh}\n## Revisit\n\n${line}\n`);
+		expect(updateDaily(fresh, 'Revisit', target, null)).toBe(fresh);
+	});
+
+	it('R8: the own line in the section wins over a copy elsewhere', () => {
+		const copy = `- [[${target}|Cards reviewed today]]: 1 session, 1 card`;
+		const before = `## Log\n\n${copy}\n\n## Revisit\n\n${copy}\n`;
+		expect(updateDaily(before, 'Revisit', target, line)).toBe(`## Log\n\n${copy}\n\n## Revisit\n\n${line}\n`);
 	});
 
 	it('R6: mixed line ends are kept line by line', () => {

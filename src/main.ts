@@ -110,10 +110,10 @@ export default class RevisitPlugin extends Plugin {
 	 * The history files of `days` (every day when none are given) and their daily note lines.
 	 * Returns what was written, or null when it failed as a whole; failed days get a notice.
 	 */
-	writeHistory(days?: string[]): Promise<HistoryResult | null> {
+	writeHistory(days?: string[], emptyable: string[] = []): Promise<HistoryResult | null> {
 		const { historyLang: lang, dailyPath, dailyHeading } = this.settings;
 		const run = this.writing.then(() =>
-			writeHistory(this.app, this.store, { lang, dailyPath, dailyHeading, formatDay: (day, template) => normalizePath(moment(day, 'YYYY-MM-DD').format(template)) }, days),
+			writeHistory(this.app, this.store, { lang, dailyPath, dailyHeading, formatDay: (day, template) => normalizePath(moment(day, 'YYYY-MM-DD').format(template)) }, days, emptyable),
 		);
 		const done = run.then(
 			(r) => {
