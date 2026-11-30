@@ -71,6 +71,16 @@ export function interleave(items: QueueItem[]): QueueItem[] {
 /** A card in its first short steps (minutes, not days): it waits for its exact time. */
 const learning = (c: FsrsCard): boolean => c.state === State.Learning || c.state === State.Relearning;
 
+/** How early a learning step may be asked once nothing else is left (Anki's learn-ahead limit). */
+const LEARN_AHEAD_MS = 20 * 60_000;
+
+/** Learning steps due within the learn-ahead limit, soonest first. */
+export function learnAhead(items: QueueItem[], now: Date): QueueItem[] {
+	const limit = now.getTime() + LEARN_AHEAD_MS;
+	const soon = items.filter((it) => !it.suspended && !isNew(it.fsrs) && learning(it.fsrs as FsrsCard) && (it.fsrs as FsrsCard).due.getTime() <= limit);
+	return soon.sort((a, b) => (a.fsrs as FsrsCard).due.getTime() - (b.fsrs as FsrsCard).due.getTime());
+}
+
 /** Cards that are due (not new): reviews any time today, learning steps only once their minutes are up. */
 export function dueReviews(items: QueueItem[], now: Date): QueueItem[] {
 	const limit = endOfDay(now).getTime();

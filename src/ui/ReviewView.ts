@@ -5,7 +5,7 @@ import { estimateMinutes, parseMinutes } from '../core/estimate';
 import { minutesLeft, shiftClock } from '../core/pause';
 import { dayOf, keepsSession } from '../core/history';
 import { freshCard, gradedAt, isNew, toStored } from '../core/scheduler';
-import { buildItems, buildQueue, extraQueue, faces, itemsFor, nextCardLabel, QueueItem } from '../core/queue';
+import { buildItems, buildQueue, extraQueue, faces, itemsFor, learnAhead, nextCardLabel, QueueItem } from '../core/queue';
 import { GRADES, Grade, Card, CardState } from '../core/types';
 import type RevisitPlugin from '../main';
 import { newSessionId } from '../store/data';
@@ -374,8 +374,8 @@ export class ReviewView extends ItemView {
 
 	// ---- Review ----
 
-	private drawCard(root: HTMLElement): void {
-		const now = Date.now();
+	/** The card to ask now: waiting cards whose time has come go first; with the queue empty and time left, a step due soon is asked early. */
+	private nextItem(now: number): QueueItem | undefined {
 		const ready = this.waiting.filter((it) => (it.fsrs?.due.getTime() ?? 0) <= now);
 		const hold = this.holdWaiting;
 		this.holdWaiting = false;
@@ -385,7 +385,16 @@ export class ReviewView extends ItemView {
 			const ahead = new Set(this.queue.slice(this.index).map((it) => it.key));
 			this.queue.splice(this.index, 0, ...ready.filter((it) => !ahead.has(it.key)));
 		}
-		const item = this.queue[this.index];
+		if (this.queue[this.index] || now >= this.endsAt) return this.queue[this.index];
+		const early = learnAhead(this.waiting, new Date(now))[0];
+		if (!early) return undefined;
+		this.waiting = this.waiting.filter((it) => it !== early);
+		this.queue.splice(this.index, 0, early);
+		return early;
+	}
+
+	private drawCard(root: HTMLElement): void {
+		const item = this.nextItem(Date.now());
 		if (!item) return this.finish();
 		this.flipped = false;
 		this.contentEl.removeClass('is-flipped');
@@ -773,11 +782,13 @@ export class ReviewView extends ItemView {
 		col.createEl('h2', { text: n ? `Done. ${n} ${n === 1 ? 'card' : 'cards'}.` : 'All caught up.', cls: 'revisit-serif' });
 		const next = left.length ? null : nextCardLabel(items, now);
 		if (next) col.createDiv({ text: next, cls: 'revisit-muted' });
-		const more = extraQueue(items, { now, log: store.log, retrievability: (c, t) => scheduler.retrievability(c, t) });
+		const extra = extraQueue(items, { now, log: store.log, retrievability: (c, t) => scheduler.retrievability(c, t) });
+		// nothing else: a learning step due within minutes is worth keeping going for
+		const more = extra.length ? extra : learnAhead(items, now);
 		this.more = more;
 		if (more.length) {
-			// cards of today left over: keep going; otherwise only new past the cap or ahead of their day
-			col.createDiv({ text: left.length ? 'Keep going?' : 'Ahead of schedule?', cls: 'revisit-muted' });
+			// cards of today left over, or a step due soon: keep going; otherwise only new past the cap or ahead of their day
+			col.createDiv({ text: left.length || !extra.length ? 'Keep going?' : 'Ahead of schedule?', cls: 'revisit-muted' });
 			this.drawTimes(col, (m) => this.keepGoing(m));
 		}
 		const links = col.createDiv({ cls: 'revisit-links' });
