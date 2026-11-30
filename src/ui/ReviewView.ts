@@ -703,6 +703,9 @@ export class ReviewView extends ItemView {
 			if (stored) it.fsrs = fromStored(stored);
 			else delete it.fsrs;
 		}
+		// the keys of a cloze go by place: after an edit, an undo of an earlier grade would write into another highlight
+		const cloze = this.plugin.store.cards.find((c) => c.id === id)?.type === 'Cloze';
+		this.undo = this.undo.filter((u) => u.item.card.id !== id || (!cloze && u.item.cloze === undefined));
 		this.show('review');
 	}
 

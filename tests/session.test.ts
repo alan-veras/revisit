@@ -100,6 +100,16 @@ describe('a cloze edited during its session', () => {
 		expect(v.queue[0]?.card.front).toBe(after.front);
 		expect(v.queue[0]?.fsrs).toBeUndefined();
 	});
+
+	it('cannot undo its grades given before the edit: their keys now ask other highlights', () => {
+		const cloze = card('lclz001', { type: 'Cloze', front: '==Paris== is the capital of ==France==' });
+		const undo = (it: QueueItem) => ({ item: it, index: 0, gen: 0, before: undefined, fsrs: undefined, day: '2026-11-30' });
+		const [first] = buildItems([cloze], {});
+		const other = item('lother1');
+		const v = view({ cards: [cloze], fields: { queue: [first], show: () => undefined, undo: [undo(other), undo(first!)] } }) as Fake & { undo: { item: QueueItem }[] };
+		v.refreshCards('lclz001');
+		expect(v.undo.map((u) => u.item.key)).toEqual(['lother1']);
+	});
 });
 
 describe('the Done screen', () => {
