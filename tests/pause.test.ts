@@ -20,3 +20,12 @@ describe('minutesLeft', () => {
 		expect(minutesLeft(300_000, 400_000)).toBe(1);
 	});
 });
+
+describe('timeLeft', () => {
+	it('says the minutes left, or that the time is up when it is', async () => {
+		const { timeLeft } = await import('../src/core/pause');
+		expect(timeLeft(300_000, 1000)).toBe('5 min left');
+		expect(timeLeft(300_000, 300_000)).toBe("Time's up");
+		expect(timeLeft(300_000, 400_000)).toBe("Time's up");
+	});
+});

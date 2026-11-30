@@ -14,3 +14,8 @@ export function shiftClock(c: Clock, paused: number): Clock {
 export function minutesLeft(endsAt: number, now: number): number {
 	return Math.max(1, Math.ceil((endsAt - now) / 60_000));
 }
+
+/** What the pause screen says about the time: the minutes left, or that it is up (the session ends at the next grade). */
+export function timeLeft(endsAt: number, now: number): string {
+	return endsAt <= now ? "Time's up" : `${minutesLeft(endsAt, now)} min left`;
+}

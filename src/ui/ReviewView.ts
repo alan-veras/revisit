@@ -2,7 +2,7 @@ import { ItemView, MarkdownRenderer, Menu, Modal, Modifier, normalizePath, Notic
 import { browseOrder } from '../core/browse';
 import { childDecks, crumbs, deckName, deckOf, groupDecks, inDeck, nearestDeck, parentDeck, subdeckName } from '../core/decks';
 import { estimateMinutes, parseMinutes } from '../core/estimate';
-import { minutesLeft, shiftClock } from '../core/pause';
+import { shiftClock, timeLeft } from '../core/pause';
 import { dayEnd } from '../core/day';
 import { dayOf, keepsSession } from '../core/history';
 import { freshCard, fromStored, gradedAt, isNew, toStored } from '../core/scheduler';
@@ -464,7 +464,7 @@ export class ReviewView extends ItemView {
 		this.contentEl.addClass('is-paused');
 		const cover = this.contentEl.createDiv({ cls: 'revisit-paused' });
 		cover.createDiv({ text: 'Paused', cls: 'revisit-paused-title revisit-serif' });
-		cover.createDiv({ text: `${minutesLeft(this.endsAt, this.pausedAt)} min left · ${RESUME_TEXT}`, cls: 'revisit-muted' });
+		cover.createDiv({ text: `${timeLeft(this.endsAt, this.pausedAt)} · ${RESUME_TEXT}`, cls: 'revisit-muted' });
 		cover.onclick = () => this.resume();
 		cover.createEl('button', { text: 'End session', cls: 'revisit-end' }).onclick = (ev) => {
 			// the cover behind it resumes on click
