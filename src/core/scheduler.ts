@@ -70,7 +70,9 @@ export class Scheduler {
 	/** The next card and the button label for each grade. */
 	preview(card: FsrsCard, now: Date): Record<Grade, { card: FsrsCard; label: string }> {
 		const at = toLocalFrame(now);
-		const p = this.f.repeat({ ...card, due: toLocalFrame(card.due), ...(card.last_review ? { last_review: toLocalFrame(card.last_review) } : {}) }, at);
+		// a last review ahead of this clock (another device's clock was wrong) counts as now: FSRS refuses negative days
+		const last = card.last_review && card.last_review > now ? now : card.last_review;
+		const p = this.f.repeat({ ...card, due: toLocalFrame(card.due), ...(last ? { last_review: toLocalFrame(last) } : {}) }, at);
 		const out = {} as Record<Grade, { card: FsrsCard; label: string }>;
 		for (const { grade } of GRADES) {
 			const raw = p[grade].card;

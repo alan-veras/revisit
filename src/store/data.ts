@@ -63,14 +63,19 @@ export function newDeviceId(random: () => number = Math.random): string {
 /** Short id of a review session, written on each of its log lines. */
 export const newSessionId = (random: () => number = Math.random): string => newDeviceId(random);
 
-const timeOf = (iso: string | undefined): number => {
-	const t = iso ? Date.parse(iso) : NaN;
-	return Number.isNaN(t) ? -Infinity : t;
-};
-const reviewedAt = (s: CardState | undefined): number => Math.max(timeOf(s?.fsrs?.last_review), timeOf(s?.moved));
+/** A time more than this ahead of the clock was written by a device whose clock was wrong. */
+const AHEAD_MS = 86_400_000;
 
-/** Merges state layers (oldest layer first): per card key the entry with the latest last_review (or cloze edit) wins; on a tie the later layer wins. */
-export function mergeStates(layers: Record<string, CardState>[]): Record<string, CardState> {
+/**
+ * Merges state layers (oldest layer first): per card key the entry with the latest last_review (or cloze edit) wins; on a
+ * tie the later layer wins. A time over a day ahead of `now` (a device with a wrong clock) loses to any other.
+ */
+export function mergeStates(layers: Record<string, CardState>[], now = Date.now()): Record<string, CardState> {
+	const timeOf = (iso: string | undefined): number => {
+		const t = iso ? Date.parse(iso) : NaN;
+		return Number.isNaN(t) || t > now + AHEAD_MS ? -Infinity : t;
+	};
+	const reviewedAt = (s: CardState | undefined): number => Math.max(timeOf(s?.fsrs?.last_review), timeOf(s?.moved));
 	const out: Record<string, CardState> = {};
 	for (const layer of layers) {
 		for (const [key, entry] of Object.entries(layer)) {
