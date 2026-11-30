@@ -275,8 +275,10 @@ export class Store {
 		const file = card.file ? this.app.vault.getAbstractFileByPath(card.file) : null;
 		if (!(file instanceof TFile)) throw new Error('Card file not found.');
 		await this.app.vault.process(file, (text) => {
-			const fresh = parseCardFile(text).find((c) => c.id === card.id);
-			if (!fresh) throw new Error('Card not found in the file.');
+			const all = parseCardFile(text).filter((c) => c.id === card.id);
+			// two blocks with one id (the same card twice): the one asked for, by its place
+			const fresh = all.length > 1 ? all.find((c) => c.start === card.start) : all[0];
+			if (!fresh) throw new Error(all.length ? 'Two cards in the file share its id; edit the file by hand.' : 'Card not found in the file.');
 			return edit(text, fresh);
 		});
 		await this.loadCards();
@@ -322,7 +324,7 @@ export class Store {
 	async moveCard(card: Card, deck: string): Promise<void> {
 		const to = this.path(`${deck}.md`);
 		if (!card.id || card.file === to) return;
-		const fresh = this.cards.find((c) => c.id === card.id) ?? card;
+		const fresh = this.cards.find((c) => c.id === card.id && c.file === card.file && c.start === card.start) ?? card;
 		const block = serializeCard({ ...fresh, topics: [deck.split('/').join(' > ')] });
 		const file = this.app.vault.getAbstractFileByPath(to);
 		await this.refuseReserved(deck, file);
