@@ -19,17 +19,30 @@ export function isNew(card: FsrsCard | undefined): boolean {
 	return !card || card.state === State.New;
 }
 
-/** Button label: "10m", "3h", "4d", "2mo", "1y". */
+/** Button label: "10m", "3h", "4d", "400d". Days are never folded into months, so every screen says the same number. */
 export function formatInterval(ms: number): string {
 	const min = Math.max(1, Math.round(ms / 60000));
 	if (min < 60) return `${min}m`;
 	const h = Math.round(min / 60);
 	if (h < 24) return `${h}h`;
-	const d = Math.round(h / 24);
-	if (d < 31) return `${d}d`;
-	const m = Math.round(d / 30);
-	if (m < 12) return `${m}mo`;
-	return `${Math.round(d / 365)}y`;
+	return `${Math.round(h / 24)}d`;
+}
+
+/** When a card in review comes back, in calendar days (it is due from the start of that day); otherwise the time left. */
+export function dueLabel(card: FsrsCard, now: Date): string {
+	const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+	const days = Math.round((startOf(card.due) - startOf(now)) / 86_400_000);
+	return card.state === State.Review && days >= 1 ? `${days}d` : formatInterval(card.due.getTime() - now.getTime());
+}
+
+/**
+ * A previewed card, graded at `now`: the same interval, counted from the grade. Never run FSRS again for the grade:
+ * its fuzz is seeded by the time, so it would give another number than the button showed.
+ */
+export function gradedAt(next: FsrsCard, now: Date): FsrsCard {
+	// ts-fsrs sets last_review to the time of the preview
+	const shown = (next.last_review as Date).getTime();
+	return { ...next, due: new Date(now.getTime() + next.due.getTime() - shown), last_review: now };
 }
 
 export class Scheduler {

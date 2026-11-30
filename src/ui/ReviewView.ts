@@ -4,7 +4,7 @@ import { childDecks, crumbs, deckName, deckOf, groupDecks, inDeck, nearestDeck, 
 import { estimateMinutes, parseMinutes } from '../core/estimate';
 import { minutesLeft, shiftClock } from '../core/pause';
 import { dayOf, keepsSession } from '../core/history';
-import { freshCard, isNew, toStored } from '../core/scheduler';
+import { freshCard, gradedAt, isNew, toStored } from '../core/scheduler';
 import { buildItems, buildQueue, extraQueue, faces, itemsFor, nextCardLabel, QueueItem } from '../core/queue';
 import { GRADES, Grade, Card, CardState } from '../core/types';
 import type RevisitPlugin from '../main';
@@ -615,7 +615,7 @@ export class ReviewView extends ItemView {
 		const { store } = this.plugin;
 		// scheduled from the moment of the grade: a card left open for a while is not dated back
 		const now = new Date();
-		const next = this.plugin.scheduler.preview(item.fsrs ?? freshCard(now), now)[grade].card;
+		const next = gradedAt(this.preview[grade].card, now);
 		const entry = { id: item.key, t: now.toISOString(), grade, seconds: Math.round((Date.now() - this.shownAt) / 1000), type: item.card.type, new: isNew(item.fsrs), extra: false, state: item.fsrs?.state ?? 0, s: this.session, due: next.due.toISOString() };
 		const before = store.state[item.key];
 		store.setEntry(item.key, { ...before, st: before?.st ?? 'active', fsrs: toStored(next) });
@@ -925,7 +925,10 @@ export class ReviewView extends ItemView {
 		const subdecks = deck === null ? [] : childDecks(paths, deck);
 		if (subdecks.length) this.drawFolders(body.createDiv({ cls: 'revisit-decks-grid' }), subdecks, quiet ? null : from ? 200 : 0);
 		if (cards.length) this.grid = this.addChild(new CardGrid(this.app, body, cards, still, (item, ev) => this.cardMenu(item, ev)));
-		else if (!subdecks.length) body.createDiv({ text: 'No cards here.', cls: 'revisit-muted' });
+		else if (!subdecks.length) {
+			body.createDiv({ text: 'No cards here.', cls: 'revisit-muted' });
+			if (deck !== null) body.createEl('button', { text: 'New card', cls: 'revisit-new' }).onclick = () => this.newCardIn(deck, deck);
+		}
 
 		if (quiet || still()) return;
 		if (from) {
@@ -1040,14 +1043,19 @@ export class ReviewView extends ItemView {
 		input.select();
 	}
 
-	/** A new deck under `parent` ('' is the top). Only the name is asked: the file is born with the first card saved, so cancelling leaves nothing behind. */
+	/** A new deck under `parent` ('' is the top): naming it creates it, empty, and opens it. Cancelling leaves nothing behind. */
 	private askDeck(parent: string): void {
-		this.askName(parent ? `New subdeck in ${deckName(parent)}` : 'New deck', '', 'Continue', (name) => {
+		this.askName(parent ? `New subdeck in ${deckName(parent)}` : 'New deck', '', 'Create', (name) => {
 			if (this.plugin.store.isReservedDeck(parent ? `${parent}/${name}` : name)) return void new Notice('Revisit: that name is reserved.');
 			// a name already taken, whatever its case, means that deck
 			const known = childDecks(this.deckPaths(), parent);
 			const same = known.find((d) => d.name.toLowerCase() === name.toLowerCase());
-			this.newCardIn(same?.path ?? (parent ? `${parent}/${name}` : name), parent);
+			if (same) return this.openFolder(same.path);
+			const deck = parent ? `${parent}/${name}` : name;
+			void this.plugin.store.createDeck(deck).then(
+				() => this.openFolder(deck),
+				(e: unknown) => new Notice(`Revisit: could not create the deck (${e instanceof Error ? e.message : String(e)}).`),
+			);
 		});
 	}
 

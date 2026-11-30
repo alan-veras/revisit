@@ -1,7 +1,8 @@
 import { App, Component, MarkdownRenderer, setIcon } from 'obsidian';
+import type { Card as FsrsCard } from 'ts-fsrs';
 import { DeckRow } from '../core/decks';
 import { faces, QueueItem } from '../core/queue';
-import { formatInterval, State } from '../core/scheduler';
+import { dueLabel, State } from '../core/scheduler';
 
 /** cards added to the grid at a time, as the panel scrolls */
 const BATCH = 60;
@@ -149,7 +150,7 @@ export class CardGrid extends Component {
 				if (!row.today) info.createSpan({ text: 'tomorrow' });
 				return;
 			}
-			info.createSpan({ text: row.today ? 'today' : row.due ? `in ${formatInterval(row.due.getTime() - now.getTime())}` : '—', cls: row.today ? 'is-due' : '' });
+			info.createSpan({ text: row.today ? 'today' : row.due ? `in ${dueLabel(item.fsrs as FsrsCard, now)}` : '—', cls: row.today ? 'is-due' : '' });
 			info.createSpan({ text: row.memory === null ? '—' : `${Math.round(row.memory * 100)}%` });
 			return;
 		}

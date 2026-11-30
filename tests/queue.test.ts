@@ -76,8 +76,8 @@ describe('scheduler', () => {
 		expect(formatInterval(10 * 60000)).toBe('10m');
 		expect(formatInterval(3 * 3600000)).toBe('3h');
 		expect(formatInterval(4 * 86400000)).toBe('4d');
-		expect(formatInterval(60 * 86400000)).toBe('2mo');
-		expect(formatInterval(400 * 86400000)).toBe('1y');
+		expect(formatInterval(60 * 86400000)).toBe('60d');
+		expect(formatInterval(400 * 86400000)).toBe('400d');
 	});
 	it('previews four grades in growing order and stores dates as ISO', () => {
 		const p = sched.preview(freshCard(now), now);

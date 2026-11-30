@@ -233,6 +233,17 @@ export class Store {
 		}
 	}
 
+	/** An empty deck: its file, with no card yet. A deck that already exists is left as it is. */
+	async createDeck(deck: string): Promise<void> {
+		if (this.isReservedDeck(deck)) throw new Error('That deck name is reserved.');
+		const path = this.path(`${deck}.md`);
+		if (!(await this.app.vault.adapter.exists(path))) {
+			await this.ensureFolder(path);
+			await this.app.vault.create(path, '');
+		}
+		await this.loadCards();
+	}
+
 	/** `deck` is the path of an existing or new deck, used as it is; without it the first topic names the file. */
 	async addCard(card: NewCard, deck?: string): Promise<string> {
 		const taken = new Set(this.cards.map((c) => c.id).filter((x): x is string => !!x));

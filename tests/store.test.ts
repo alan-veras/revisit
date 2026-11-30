@@ -116,3 +116,26 @@ describe('addCard', () => {
 		expect([...files.keys()].some((k) => k.includes('3-Outputs'))).toBe(false);
 	});
 });
+
+describe('createDeck', () => {
+	const make = (files: Map<string, string>) => {
+		const app = fakeApp(files, 'aaaaaa') as unknown as { vault: Record<string, unknown> };
+		app.vault.getFolderByPath = () => null;
+		app.vault.create = (p: string, t: string) => Promise.resolve(void files.set(p, t));
+		return new Store(app as never, () => 'R');
+	};
+	it('writes an empty deck file, subdecks too', async () => {
+		const files = new Map<string, string>();
+		await make(files).createDeck('AWS');
+		await make(files).createDeck('AWS/EC2');
+		expect([...files]).toEqual([['R/AWS.md', ''], ['R/AWS/EC2.md', '']]);
+	});
+	it('never overwrites a deck, nor takes a reserved name', async () => {
+		const files = new Map<string, string>([['R/AWS.md', 'Front: q']]);
+		await make(files).createDeck('AWS');
+		expect(files.get('R/AWS.md')).toBe('Front: q');
+		await expect(make(files).createDeck('devices')).rejects.toThrow('reserved');
+		await expect(make(files).createDeck('History/2026-11-30')).rejects.toThrow('reserved');
+		expect(files.size).toBe(1);
+	});
+});

@@ -47,10 +47,30 @@ describe('deckPaths', () => {
 		const view = Object.assign(Object.create(ReviewView.prototype) as object, {
 			plugin: { store, settings: { folder: 'R' } },
 			askName: (_title: string, _value: string, _button: string, done: (name: string) => void) => done('social'),
-			newCardIn: (deck: string) => (target = deck),
+			openFolder: (deck: string) => (target = deck),
 		}) as unknown as { askDeck(parent: string): void };
 		view.askDeck('');
 		expect(target).toBe('Social');
+	});
+
+	it('naming a deck creates it and opens it, without asking for a card; closing the modal does nothing', async () => {
+		const calls: string[] = [];
+		let name: string | null = 'Social';
+		const store = { cards: [], emptyFiles: [], isReservedDeck: () => false, createDeck: (d: string) => (calls.push(`create ${d}`), Promise.resolve()) };
+		const view = Object.assign(Object.create(ReviewView.prototype) as object, {
+			plugin: { store, settings: { folder: 'R' }, openCreate: () => calls.push('card') },
+			// Esc closes the modal without ever calling `done`
+			askName: (_title: string, _value: string, _button: string, done: (n: string) => void) => (name === null ? undefined : done(name)),
+			openFolder: (d: string) => calls.push(`open ${d}`),
+		}) as unknown as { askDeck(parent: string): void };
+		view.askDeck('');
+		await Promise.resolve();
+		name = 'EC2';
+		view.askDeck('AWS');
+		await Promise.resolve();
+		name = null;
+		view.askDeck('');
+		expect(calls).toEqual(['create Social', 'open Social', 'create AWS/EC2', 'open AWS/EC2']);
 	});
 
 	it('renaming or moving onto an empty deck in another case is refused', () => {
@@ -85,7 +105,7 @@ describe('deckPaths', () => {
 		const view = Object.assign(Object.create(ReviewView.prototype) as object, {
 			plugin: { store, settings: { folder: 'R' }, scheduler: { retrievability: () => 1 } },
 			askName: (_title: string, _value: string, _button: string, done: (name: string) => void) => done('social'),
-			newCardIn: (deck: string) => (target = deck),
+			openFolder: (deck: string) => (target = deck),
 			changeDeck: () => undefined,
 		}) as unknown as {
 			deckPaths(): string[];
