@@ -34,9 +34,8 @@ Where the others are stronger:
 
 - **Anki users.** If you already live in Anki, or want its mobile apps, add-ons and sync, use Obsidian_to_Anki or Flashcards. Revisit does not talk to Anki.
 - **Cards inside notes.** If you like writing `Question::Answer` next to your prose, or want whole-note review, Spaced Repetition is built for that. Revisit keeps cards out of your notes on purpose.
-- **Mobile.** Revisit is desktop only for now.
 
-Revisit is not for you if you need Anki sync, inline card syntax, or review on your phone today. It is for you if you would rather open one small session each day and be done.
+Revisit is not for you if you need Anki sync or inline card syntax. It is for you if you would rather open one small session each day and be done.
 
 ## Quick start
 
@@ -126,7 +125,7 @@ With *Daily note path* set, the daily note of that day, if it exists, gets one l
 
 ## Install
 
-Revisit is on its way to the Community plugins list. Until it appears there, install it manually: download `main.js`, `manifest.json` and `styles.css` from the [latest release](../../releases) into `<vault>/.obsidian/plugins/revisit/`, then enable Revisit under Settings → Community plugins.
+Revisit needs Obsidian 1.13.0 or later. It is on its way to the Community plugins list; until it appears there, install it manually: download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/alan-veras/revisit/releases/latest) into `<vault>/.obsidian/plugins/revisit/`, then enable Revisit under Settings → Community plugins.
 
 ## FAQ
 
