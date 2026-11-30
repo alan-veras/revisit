@@ -138,3 +138,16 @@ describe('the interval on the button is the one scheduled', () => {
 		expect(again.next.due.getTime() - again.next.last_review!.getTime()).toBe(again.preview[4].card.scheduled_days * DAY);
 	});
 });
+
+describe('a learning step graded just before the day turns', () => {
+	afterEach(() => vi.useRealTimers());
+
+	it('still comes back in the session', async () => {
+		vi.useFakeTimers();
+		const at = new Date(2026, 10, 30, 3, 55);
+		const item: QueueItem = { key: 'labc123', card: card('labc123'), suspended: false };
+		const r = await review(item, 3, at, new Date(at.getTime() + 5000));
+		expect(r.next.due.getTime()).toBeGreaterThan(new Date(2026, 10, 30, 4, 0).getTime());
+		expect((r.view as unknown as { waiting: QueueItem[] }).waiting).toEqual([item]);
+	});
+});

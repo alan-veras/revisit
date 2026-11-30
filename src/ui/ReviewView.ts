@@ -5,7 +5,7 @@ import { estimateMinutes, parseMinutes } from '../core/estimate';
 import { shiftClock, timeLeft } from '../core/pause';
 import { dayEnd } from '../core/day';
 import { dayOf, keepsSession } from '../core/history';
-import { freshCard, fromStored, gradedAt, isNew, toStored } from '../core/scheduler';
+import { freshCard, fromStored, gradedAt, isNew, State, toStored } from '../core/scheduler';
 import { buildItems, buildQueue, extraQueue, faces, itemsFor, learnAhead, nextCardLabel, QueueItem } from '../core/queue';
 import { GRADES, Grade, Card, CardState } from '../core/types';
 import type RevisitPlugin from '../main';
@@ -632,7 +632,8 @@ export class ReviewView extends ItemView {
 		const undo: Undo = { item, index: this.index, gen: this.gen, before, fsrs: item.fsrs, day: dayOf(now.getTime()) };
 		item.fsrs = next;
 		// a card still due today waits for its time (Again 1m, Hard 6m), never earlier
-		if (next.due <= dayEnd(new Date())) this.waiting.push(item);
+		// a learning step always does, even when its minutes run past the turn of the day (Good 10m at 03:55)
+		if (next.due <= dayEnd(new Date()) || next.state === State.Learning || next.state === State.Relearning) this.waiting.push(item);
 		this.undo.push(undo);
 		this.graded.set(item.key, (this.graded.get(item.key) ?? 0) + 1);
 		this.index++;
