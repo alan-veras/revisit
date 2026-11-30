@@ -101,3 +101,51 @@ describe('a cloze edited during its session', () => {
 		expect(v.queue[0]?.fsrs).toBeUndefined();
 	});
 });
+
+describe('the Done screen', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+		platform.isMobile = false;
+	});
+
+	it('lets a touch screen undo the grade that ended the session', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(now);
+		platform.isMobile = true;
+		const v = view({ fields: { undo: [{ item: item('labc123'), index: 0, gen: 0, before: undefined, fsrs: undefined, day: '2026-11-30' }] } });
+		const undo = vi.fn(() => Promise.resolve());
+		v.undoLast = undo;
+		const root = new El();
+		v.drawDone(root);
+		root.find('Undo')?.onclick?.();
+		expect(undo).toHaveBeenCalledOnce();
+		// nothing to undo, no link
+		const none = new El();
+		view().drawDone(none);
+		expect(none.find('Undo')).toBeUndefined();
+	});
+
+	it('adds a new card to the deck that was reviewed', () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(now);
+		const opened: { deck?: string }[] = [];
+		const root = new El();
+		view({ fields: { deck: 'AWS' }, openCreate: (o) => opened.push(o as { deck?: string }) }).drawDone(root);
+		root.find('New card')?.onclick?.();
+		expect(opened[0]?.deck).toBe('AWS');
+	});
+
+	it('says so when Keep going would bring new cards past the daily limit', () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(now);
+		const news = Array.from({ length: 12 }, (_, i) => card(`lnew0${String(i).padStart(2, '0')}`));
+		const log: RevlogEntry[] = news.slice(0, 10).map((c) => ({ id: c.id as string, t: now.toISOString(), grade: 3, seconds: 5, type: 'Question', new: true, extra: false }));
+		const state = Object.fromEntries(news.slice(0, 10).map((c) => [c.id as string, { st: 'active' as const, fsrs: toStored({ ...learning(now), state: State.Review, due: new Date(2026, 11, 3) }) }]));
+		const root = new El();
+		const v = view({ cards: news, state, log });
+		v.drawDone(root);
+		expect(v.more).toHaveLength(2);
+		expect(root.texts()).not.toContain('Ahead of schedule?');
+		expect(root.texts()).toContain("New cards past today's limit?");
+	});
+});
