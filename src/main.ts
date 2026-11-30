@@ -46,6 +46,7 @@ export default class RevisitPlugin extends Plugin {
 		this.statusEl = this.addStatusBarItem();
 		this.statusEl.addClass('mod-clickable');
 		this.statusEl.onclick = () => void this.openReview();
+		this.watchClock();
 
 		this.addCommand({ id: 'review', name: 'Review', callback: () => void this.openReview() });
 		this.addCommand({ id: 'new-card', name: 'New card', callback: () => void this.createFromEditor() });
@@ -137,6 +138,11 @@ export default class RevisitPlugin extends Plugin {
 	async refresh(): Promise<void> {
 		await this.store.load();
 		this.updateStatus();
+	}
+
+	/** The count changes with the clock too (a new day, a learning step falling due), not only with events. */
+	watchClock(): void {
+		this.registerInterval(window.setInterval(() => this.updateStatus(), 60_000));
 	}
 
 	updateStatus(): void {
