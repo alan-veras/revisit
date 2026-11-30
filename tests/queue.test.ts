@@ -167,3 +167,14 @@ describe('learning steps already due', () => {
 		expect(q[0]?.key).toBe('lrel001');
 	});
 });
+
+describe('a cloze highlight in relearning', () => {
+	it('is never buried by its siblings: it comes today, even after a sibling was graded', () => {
+		const cloze = card('lclz001', { type: 'Cloze', front: '==a== and ==b==', back: '' });
+		const relearn = toStored({ ...freshCard(now), state: 3, due: at(-0.6), stability: 1, difficulty: 6, reps: 4, lapses: 1, last_review: at(-0.61) });
+		const state = { lclz001: { st: 'active' as const, fsrs: { ...reviewed(at(0)).fsrs!, last_review: at(-5).toISOString() } }, 'lclz001-c2': { st: 'active' as const, fsrs: relearn } };
+		expect(queue([cloze], state).map((i) => i.key)).toContain('lclz001-c2');
+		const after = { ...state, lclz001: { st: 'active' as const, fsrs: { ...reviewed(at(3)).fsrs!, last_review: now.toISOString() } } };
+		expect(queue([cloze], after, [entry('lclz001', false)]).map((i) => i.key)).toEqual(['lclz001-c2']);
+	});
+});

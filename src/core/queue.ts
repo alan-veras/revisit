@@ -124,12 +124,14 @@ export function dueReviews(items: QueueItem[], now: Date): QueueItem[] {
 	});
 }
 
-/** Siblings of one card (other highlights) never meet on the same day: the later ones are left out. */
+/** Siblings of one card (other highlights) never meet on the same day: the later ones are left out. Learning steps are not buried. */
 export function burySiblings(items: QueueItem[], gradedToday: Set<string>): QueueItem[] {
 	const graded = new Map<string, Set<string>>();
 	for (const k of gradedToday) graded.set(baseOf(k), (graded.get(baseOf(k)) ?? new Set()).add(k));
 	const seen = new Set<string>();
 	return items.filter((it) => {
+		// a highlight in its learning steps is never buried (as in Anki): it would wait a day it cannot afford
+		if (it.fsrs && learning(it.fsrs)) return true;
 		const base = baseOf(it.key);
 		if (seen.has(base) || [...(graded.get(base) ?? [])].some((k) => k !== it.key)) return false;
 		seen.add(base);
