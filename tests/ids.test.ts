@@ -140,4 +140,25 @@ describe('a card given an id of its own keeps its schedule', () => {
 		await store.loadCards();
 		expect(stability(store)).toEqual([30, 2]);
 	});
+
+	// the other device must not get the new id before its schedule, nor a crash between the two lose it
+	it('is saved before the file gets the new id', async () => {
+		const deck = 'Front: a\nBack: b ^labc12\n\n---\n\nFront: c\nBack: d ^labc12\n';
+		const files = new Map([['R/A.md', deck]]);
+		let savedAtWrite = '';
+		const store = new Store(fakeApp(files, () => (savedAtWrite = files.get('R/devices/aaaaaa/state.json') ?? '')), () => 'R');
+		store.state = { labc12: reviewed };
+		await store.loadCards();
+		const fresh = store.cards[1]?.id as string;
+		expect(Object.keys(JSON.parse(savedAtWrite || '{}') as object)).toEqual([fresh]);
+	});
+
+	it('follows the id given at write time when the file changed meanwhile', async () => {
+		const block = (f: string) => `Front: ${f}\nBack: b ^labc12\n`;
+		const files = new Map([['R/A.md', `${block('a')}\n---\n\n${block('c')}`]]);
+		const store = new Store(fakeApp(files, (p) => files.set(p, `${block('a')}\n---\n\n${block('typed')}`)), () => 'R');
+		store.state = { labc12: reviewed };
+		await store.loadCards();
+		expect(stability(store)).toEqual([30, 30]);
+	});
 });

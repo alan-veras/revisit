@@ -183,10 +183,13 @@ export class Store {
 			if (!file) continue;
 			const text = texts[i] ?? '';
 			// tried on a copy first: the file is written only when it needs ids, and then from what it holds when written
-			if (!ensureIds(text, new Set(taken), new Map(seen), file.path).added) {
+			const dry = ensureIds(text, new Set(taken), new Map(seen), file.path);
+			if (!dry.added) {
 				ensureIds(text, taken, seen, file.path);
 				continue;
 			}
+			// the schedules are saved before the new ids: a crash or a sync in between never loses them
+			await this.copySchedules(dry.renamed);
 			let written = text;
 			await this.app.vault.process(file, (now) => {
 				const fixed = ensureIds(now, taken, seen, file.path);
@@ -195,6 +198,7 @@ export class Store {
 			});
 			texts[i] = written;
 		}
+		// a file changed since the dry run may have been given other ids
 		await this.copySchedules(renamed);
 		this.cards = [];
 		const empty: string[] = [];

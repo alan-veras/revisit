@@ -7,6 +7,7 @@ import { dayEnd } from '../core/day';
 import { dayOf, keepsSession } from '../core/history';
 import { freshCard, fromStored, gradedAt, isNew, State, toStored } from '../core/scheduler';
 import { buildItems, buildQueue, extraQueue, faces, itemsFor, learnAhead, nextCardLabel, QueueItem } from '../core/queue';
+import { clozes } from '../core/format';
 import { GRADES, Grade, Card, CardState } from '../core/types';
 import type RevisitPlugin from '../main';
 import { newSessionId } from '../store/data';
@@ -697,6 +698,11 @@ export class ReviewView extends ItemView {
 	/** Card `id` edited from the session: the queue keeps its order, with the fresh text and the schedules its highlights carry now. */
 	private refreshCards(id: string | null): void {
 		this.syncQueue();
+		// a highlight removed by the edit has nothing left to ask
+		const gone = (it: QueueItem) => it.card.id === id && it.cloze !== undefined && it.cloze >= clozes(it.card.front).length;
+		this.index -= this.queue.slice(0, this.index).filter(gone).length;
+		this.queue = this.queue.filter((it) => !gone(it));
+		this.waiting = this.waiting.filter((it) => !gone(it));
 		const { state } = this.plugin.store;
 		for (const it of [...this.queue, ...this.waiting]) {
 			if (it.card.id !== id) continue;

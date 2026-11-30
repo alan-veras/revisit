@@ -112,6 +112,21 @@ describe('a cloze edited during its session', () => {
 	});
 });
 
+describe('a highlight removed during the session', () => {
+	it('leaves the queue and the waiting cards, and the card in turn stays the same', () => {
+		const before = card('lclz001', { type: 'Cloze', front: '==A== and ==B== and ==C==' });
+		const [a, b, c] = buildItems([before], {});
+		const other = item('lother1');
+		const next = item('lother2');
+		const after = { ...before, front: '==A== and ==B== and C' };
+		const v = view({ cards: [after], fields: { queue: [c, other, a, c, next], index: 1, waiting: [b, c], show: () => undefined } }) as Fake & { index: number };
+		v.refreshCards('lclz001');
+		expect(v.queue.map((it) => it.key)).toEqual(['lother1', 'lclz001', 'lother2']);
+		expect(v.queue[v.index]).toBe(other);
+		expect(v.waiting.map((it) => it.key)).toEqual(['lclz001-c2']);
+	});
+});
+
 describe('the Done screen', () => {
 	afterEach(() => {
 		vi.useRealTimers();
