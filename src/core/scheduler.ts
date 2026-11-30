@@ -1,4 +1,5 @@
 import { Card as FsrsCard, createEmptyCard, fsrs, FSRS, State } from 'ts-fsrs';
+import { DAY_STARTS_AT, daysBetween } from './day';
 import { Grade, GRADES, StoredFsrs } from './types';
 
 export { State };
@@ -29,12 +30,11 @@ export function formatInterval(ms: number): string {
 }
 
 /**
- * When a card in review comes back, in calendar days (it is due from the start of that day); otherwise the time left.
+ * When a card in review comes back, in study days (it is due from the start of that day, 04:00); otherwise the time left.
  * A card already due that is not asked today (a sibling of it was) comes `tomorrow`.
  */
 export function dueLabel(card: FsrsCard, now: Date): string {
-	const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-	const days = Math.round((startOf(card.due) - startOf(now)) / 86_400_000);
+	const days = daysBetween(now, card.due);
 	if (card.state === State.Review) return days >= 1 ? `${days}d` : 'tomorrow';
 	return card.due <= now ? 'tomorrow' : formatInterval(card.due.getTime() - now.getTime());
 }
@@ -50,11 +50,16 @@ export function gradedAt(next: FsrsCard, now: Date): FsrsCard {
 }
 
 /**
- * ts-fsrs counts days by the UTC calendar; Revisit by the local one (a card is due from the start of its local day).
- * Cards go into FSRS with their local clock times written as UTC, so both calendars agree, and come back out as real times.
+ * ts-fsrs counts days by the UTC calendar; Revisit by the local study day (it turns at 04:00, see day.ts). Cards go into
+ * FSRS with their local clock times, less the hours before the turn, written as UTC, so both calendars agree; they come
+ * back out as real times.
  */
-const toLocalFrame = (d: Date): Date => new Date(d.getTime() - d.getTimezoneOffset() * 60_000);
-const fromLocalFrame = (d: Date): Date => new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds());
+const SHIFT_MS = DAY_STARTS_AT * 3_600_000;
+const toLocalFrame = (d: Date): Date => new Date(d.getTime() - d.getTimezoneOffset() * 60_000 - SHIFT_MS);
+const fromLocalFrame = (f: Date): Date => {
+	const d = new Date(f.getTime() + SHIFT_MS);
+	return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds());
+};
 
 export class Scheduler {
 	private f: FSRS;

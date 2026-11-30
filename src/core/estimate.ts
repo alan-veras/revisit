@@ -1,3 +1,4 @@
+import { dayStart } from './day';
 import type { RevlogEntry } from './types';
 
 /** how many of the latest timed answers are looked at */
@@ -15,8 +16,8 @@ export function estimateMinutes(count: number, log: RevlogEntry[]): number | nul
 	if (count <= 0) return null;
 	const sample = log.filter((e) => e.seconds > 0).slice(-SAMPLE);
 	const seconds = sample.length >= MIN_SAMPLE ? sample.reduce((sum, e) => sum + Math.min(e.seconds, MAX_SECONDS), 0) / sample.length : DEFAULT_SECONDS;
-	// answers per card per day: how often a card really came back
-	const pairs = new Set(sample.map((e) => `${e.id} ${new Date(e.t).toDateString()}`)).size;
+	// answers per card per study day: how often a card really came back
+	const pairs = new Set(sample.map((e) => `${e.id} ${dayStart(new Date(e.t)).getTime()}`)).size;
 	const repeat = pairs ? Math.min(2, Math.max(1, sample.length / pairs)) : DEFAULT_REPEAT;
 	return Math.max(1, Math.ceil((count * seconds * repeat) / 60));
 }

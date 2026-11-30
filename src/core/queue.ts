@@ -1,4 +1,5 @@
 import type { Card as FsrsCard } from 'ts-fsrs';
+import { dayEnd, daysBetween, sameDay } from './day';
 import { deckOf, inDeck } from './decks';
 import { clozes, hideCloze } from './format';
 import { formatInterval, fromStored, isNew, State } from './scheduler';
@@ -85,11 +86,7 @@ export const baseOf = (key: string): string => key.replace(/-.*$/, '');
 /** How far ahead of schedule "Ahead of schedule?" may reach. */
 const AHEAD_DAYS = 7;
 
-function endOfDay(now: Date): Date {
-	const d = new Date(now);
-	d.setHours(23, 59, 59, 999);
-	return d;
-}
+const endOfDay = dayEnd;
 
 /** Round robin over the first topic, keeping the order inside each group. */
 export function interleave(items: QueueItem[]): QueueItem[] {
@@ -140,8 +137,6 @@ export function burySiblings(items: QueueItem[], gradedToday: Set<string>): Queu
 	});
 }
 
-const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-
 /** Keys graded today, and how many new cards already entered today. */
 export function today(log: RevlogEntry[], now: Date): { graded: Set<string>; introduced: number } {
 	const graded = new Set<string>();
@@ -179,12 +174,11 @@ export function nextCardLabel(items: QueueItem[], now: Date): string | null {
 	const dues = live.filter((it) => !isNew(it.fsrs)).map((it) => (it.fsrs as FsrsCard).due.getTime());
 	// a new card left over waits for tomorrow at the latest: past the daily cap, or held back as a sibling of a card graded today
 	const newLeft = live.some((it) => isNew(it.fsrs));
-	const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 	const end = endOfDay(now).getTime();
 	// a learning step (Hard 6m): say when, so it is not mistaken for tomorrow, even past midnight (23:55 + 6m)
 	const soon = live.filter((it) => !isNew(it.fsrs) && learning(it.fsrs as FsrsCard)).map((it) => (it.fsrs as FsrsCard).due.getTime()).filter((t) => t > now.getTime() && t - now.getTime() < 86400000);
 	if (soon.length) return `Next card in ${formatInterval(Math.min(...soon) - now.getTime())}`;
-	const days = new Set(dues.filter((t) => t > end).map((t) => Math.round((startOf(new Date(t)) - startOf(now)) / 86400000)));
+	const days = new Set(dues.filter((t) => t > end).map((t) => daysBetween(now, new Date(t))));
 	// due today but held back (a sibling of a card graded today): it comes tomorrow
 	if (newLeft || dues.some((t) => t <= end)) days.add(1);
 	if (!days.size) return null;

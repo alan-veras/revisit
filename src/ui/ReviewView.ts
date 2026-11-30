@@ -3,6 +3,7 @@ import { browseOrder } from '../core/browse';
 import { childDecks, crumbs, deckName, deckOf, groupDecks, inDeck, nearestDeck, parentDeck, subdeckName } from '../core/decks';
 import { estimateMinutes, parseMinutes } from '../core/estimate';
 import { minutesLeft, shiftClock } from '../core/pause';
+import { dayEnd } from '../core/day';
 import { dayOf, keepsSession } from '../core/history';
 import { freshCard, fromStored, gradedAt, isNew, toStored } from '../core/scheduler';
 import { buildItems, buildQueue, extraQueue, faces, itemsFor, learnAhead, nextCardLabel, QueueItem } from '../core/queue';
@@ -631,9 +632,7 @@ export class ReviewView extends ItemView {
 		const undo: Undo = { item, index: this.index, gen: this.gen, before, fsrs: item.fsrs, day: dayOf(now.getTime()) };
 		item.fsrs = next;
 		// a card still due today waits for its time (Again 1m, Hard 6m), never earlier
-		const end = new Date();
-		end.setHours(23, 59, 59, 999);
-		if (next.due <= end) this.waiting.push(item);
+		if (next.due <= dayEnd(new Date())) this.waiting.push(item);
 		this.undo.push(undo);
 		this.graded.set(item.key, (this.graded.get(item.key) ?? 0) + 1);
 		this.index++;
