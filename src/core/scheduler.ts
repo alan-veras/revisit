@@ -40,10 +40,17 @@ export function dueLabel(card: FsrsCard, now: Date): string {
  * its fuzz is seeded by the time, so it would give another number than the button showed.
  */
 export function gradedAt(next: FsrsCard, now: Date): FsrsCard {
-	// ts-fsrs sets last_review to the time of the preview
+	// the preview sets last_review to the time it was drawn
 	const shown = (next.last_review as Date).getTime();
 	return { ...next, due: new Date(now.getTime() + next.due.getTime() - shown), last_review: now };
 }
+
+/**
+ * ts-fsrs counts days by the UTC calendar; Revisit by the local one (a card is due from the start of its local day).
+ * Cards go into FSRS with their local clock times written as UTC, so both calendars agree, and come back out as real times.
+ */
+const toLocalFrame = (d: Date): Date => new Date(d.getTime() - d.getTimezoneOffset() * 60_000);
+const fromLocalFrame = (d: Date): Date => new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds());
 
 export class Scheduler {
 	private f: FSRS;
@@ -53,10 +60,14 @@ export class Scheduler {
 
 	/** The next card and the button label for each grade. */
 	preview(card: FsrsCard, now: Date): Record<Grade, { card: FsrsCard; label: string }> {
-		const p = this.f.repeat(card, now);
+		const at = toLocalFrame(now);
+		const p = this.f.repeat({ ...card, due: toLocalFrame(card.due), ...(card.last_review ? { last_review: toLocalFrame(card.last_review) } : {}) }, at);
 		const out = {} as Record<Grade, { card: FsrsCard; label: string }>;
 		for (const { grade } of GRADES) {
-			const next = p[grade].card;
+			const raw = p[grade].card;
+			// days land on the same local hour N calendar days on; steps of minutes stay exact
+			const due = raw.state === State.Review ? fromLocalFrame(raw.due) : new Date(now.getTime() + raw.due.getTime() - at.getTime());
+			const next = { ...raw, due, last_review: now };
 			out[grade] = { card: next, label: formatInterval(next.due.getTime() - now.getTime()) };
 		}
 		return out;
