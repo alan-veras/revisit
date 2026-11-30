@@ -38,6 +38,7 @@ interface Fake {
 	queue: QueueItem[];
 	waiting: QueueItem[];
 	undoLast: () => Promise<void>;
+	refreshCards: (id: string | null) => void;
 }
 
 /** A review view with no Obsidian behind it: `state` and `log` are the store. */
@@ -84,5 +85,19 @@ describe('a session with learning steps', () => {
 		expect(v.more.map((it) => it.key)).toEqual(['lstep01']);
 		expect(root.find('2 min')).toBeDefined();
 		expect(buildItems(cards, state)).toHaveLength(1);
+	});
+});
+
+describe('a cloze edited during its session', () => {
+	it('asks each highlight with the schedule that follows its text', () => {
+		const before = card('lclz001', { type: 'Cloze', front: 'Paris is the capital of ==France==' });
+		const after = { ...before, front: '==Paris== is the capital of ==France==' };
+		const france = { ...learning(now), state: State.Review, stability: 30 };
+		const state: Record<string, CardState> = { lclz001: { st: 'active', moved: now.toISOString() }, 'lclz001-c2': { st: 'active', fsrs: toStored(france), moved: now.toISOString() } };
+		const [first] = buildItems([before], { lclz001: { st: 'active', fsrs: toStored(france) } });
+		const v = view({ cards: [after], state, fields: { queue: [first], show: () => undefined } });
+		v.refreshCards('lclz001');
+		expect(v.queue[0]?.card.front).toBe(after.front);
+		expect(v.queue[0]?.fsrs).toBeUndefined();
 	});
 });

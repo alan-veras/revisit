@@ -63,12 +63,13 @@ export function newDeviceId(random: () => number = Math.random): string {
 /** Short id of a review session, written on each of its log lines. */
 export const newSessionId = (random: () => number = Math.random): string => newDeviceId(random);
 
-const reviewedAt = (s: CardState | undefined): number => {
-	const t = s?.fsrs?.last_review ? Date.parse(s.fsrs.last_review) : NaN;
+const timeOf = (iso: string | undefined): number => {
+	const t = iso ? Date.parse(iso) : NaN;
 	return Number.isNaN(t) ? -Infinity : t;
 };
+const reviewedAt = (s: CardState | undefined): number => Math.max(timeOf(s?.fsrs?.last_review), timeOf(s?.moved));
 
-/** Merges state layers (oldest layer first): per card key the entry with the latest last_review wins; on a tie the later layer wins. */
+/** Merges state layers (oldest layer first): per card key the entry with the latest last_review (or cloze edit) wins; on a tie the later layer wins. */
 export function mergeStates(layers: Record<string, CardState>[]): Record<string, CardState> {
 	const out: Record<string, CardState> = {};
 	for (const layer of layers) {

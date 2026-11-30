@@ -4,7 +4,7 @@ import { childDecks, crumbs, deckName, deckOf, groupDecks, inDeck, nearestDeck, 
 import { estimateMinutes, parseMinutes } from '../core/estimate';
 import { minutesLeft, shiftClock } from '../core/pause';
 import { dayOf, keepsSession } from '../core/history';
-import { freshCard, gradedAt, isNew, toStored } from '../core/scheduler';
+import { freshCard, fromStored, gradedAt, isNew, toStored } from '../core/scheduler';
 import { buildItems, buildQueue, extraQueue, faces, itemsFor, learnAhead, nextCardLabel, QueueItem } from '../core/queue';
 import { GRADES, Grade, Card, CardState } from '../core/types';
 import type RevisitPlugin from '../main';
@@ -691,12 +691,19 @@ export class ReviewView extends ItemView {
 
 	private editCard(): void {
 		const item = this.queue[this.index];
-		if (this.mode === 'review' && item && !this.pausedAt) this.plugin.openCreate({ card: item.card, onSaved: () => this.refreshCards() });
+		if (this.mode === 'review' && item && !this.pausedAt) this.plugin.openCreate({ card: item.card, onSaved: () => this.refreshCards(item.card.id) });
 	}
 
-	/** Cards edited from the session: the queue keeps its order, with the fresh text. */
-	private refreshCards(): void {
+	/** Card `id` edited from the session: the queue keeps its order, with the fresh text and the schedules its highlights carry now. */
+	private refreshCards(id: string | null): void {
 		this.syncQueue();
+		const { state } = this.plugin.store;
+		for (const it of [...this.queue, ...this.waiting]) {
+			if (it.card.id !== id) continue;
+			const stored = state[it.key]?.fsrs;
+			if (stored) it.fsrs = fromStored(stored);
+			else delete it.fsrs;
+		}
 		this.show('review');
 	}
 

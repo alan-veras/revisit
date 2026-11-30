@@ -14,6 +14,42 @@ export interface QueueItem {
 	suspended: boolean;
 }
 
+/** The key of highlight `i` of a card: its id for the first, then `id-c2`, `id-c3`. */
+const keyOf = (id: string, i: number): string => (i ? `${id}-c${i + 1}` : id);
+
+/**
+ * A cloze edited from `before` to `after`: the state entries to write so that each schedule stays with the text of its
+ * highlight, not with its place (keys go by place). A new highlight, or a place left empty, starts new. Every entry
+ * written carries the time of the edit, so it wins over the old places other devices still hold until a later grade.
+ */
+export function remapClozes(id: string, before: string, after: string, state: Record<string, CardState>, now: Date): Record<string, CardState> {
+	const was = clozes(before);
+	const is = clozes(after);
+	// the same place first, so a highlight written twice stays where it was
+	const from = is.map((text, j) => (was[j] === text ? j : -1));
+	const used = new Set(from.filter((i) => i >= 0));
+	is.forEach((text, j) => {
+		if ((from[j] ?? -1) >= 0) return;
+		const i = was.findIndex((w, k) => w === text && !used.has(k));
+		if (i >= 0) {
+			from[j] = i;
+			used.add(i);
+		}
+	});
+	const out: Record<string, CardState> = {};
+	for (let j = 0; j < Math.max(was.length, is.length); j++) {
+		const i = from[j] ?? -1;
+		if (i === j) continue;
+		const src = i >= 0 ? state[keyOf(id, i)] : undefined;
+		if (!src?.fsrs && !state[keyOf(id, j)]?.fsrs) continue;
+		// suspension belongs to the card, on its first key
+		const st = j === 0 ? (state[id]?.st ?? 'active') : 'active';
+		const { fsrs } = src ?? {};
+		out[keyOf(id, j)] = { st, ...(fsrs ? { fsrs } : {}), moved: now.toISOString() };
+	}
+	return out;
+}
+
 /** One item per card, one per highlight of a cloze. Cards of removed types are asked as question and answer; `Reverse` is ignored. */
 export function buildItems(cards: Card[], state: Record<string, CardState>): QueueItem[] {
 	const out: QueueItem[] = [];
@@ -22,7 +58,7 @@ export function buildItems(cards: Card[], state: Record<string, CardState>): Que
 		const suspended = state[card.id]?.st === 'suspended';
 		const holes = card.type === 'Cloze' ? clozes(card.front).length : 0;
 		for (let i = 0; i < Math.max(1, holes); i++) {
-			const key = i ? `${card.id}-c${i + 1}` : card.id;
+			const key = keyOf(card.id, i);
 			const stored = state[key]?.fsrs;
 			out.push({ key, ...(holes ? { cloze: i } : {}), card, ...(stored ? { fsrs: fromStored(stored) } : {}), suspended });
 		}

@@ -1,5 +1,6 @@
 import { App, normalizePath, Notice, TAbstractFile, TFile, Vault } from 'obsidian';
 import { inDeck } from '../core/decks';
+import { remapClozes } from '../core/queue';
 import { DAY_RE, isGeneratedDay, isHistoryDay } from '../core/history';
 import { appendCard, deckPath, ensureIds, newId, parseCardFile, removeCard, replaceCard, serializeCard } from '../core/format';
 import type { Card, CardState, RevlogEntry } from '../core/types';
@@ -275,7 +276,15 @@ export class Store {
 	}
 
 	async updateCard(card: Card, next: NewCard): Promise<void> {
-		await this.withCard(card, (text, fresh) => replaceCard(text, fresh, serializeCard({ ...next, id: card.id })));
+		let moved: Record<string, CardState> = {};
+		await this.withCard(card, (text, fresh) => {
+			// the schedules of a cloze follow the text of their highlights, not their places
+			if (card.id && fresh.type === 'Cloze' && next.type === 'Cloze') moved = remapClozes(card.id, fresh.front, next.front, this.state, new Date());
+			return replaceCard(text, fresh, serializeCard({ ...next, id: card.id }));
+		});
+		if (!Object.keys(moved).length) return;
+		for (const [key, entry] of Object.entries(moved)) this.setEntry(key, entry);
+		await this.saveState();
 	}
 
 	/** The file and the folder of a deck, whichever exist. */

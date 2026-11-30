@@ -25,6 +25,8 @@ export type StoredFsrs = Omit<FsrsCard, 'due' | 'last_review' | 'state'> & { due
 export interface CardState {
 	fsrs?: StoredFsrs;
 	st?: 'active' | 'suspended';
+	/** ISO time a cloze edit moved this schedule to its highlight's new place: it counts as a review when devices merge */
+	moved?: string;
 	[extra: string]: unknown;
 }
 
