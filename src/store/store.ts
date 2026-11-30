@@ -371,8 +371,17 @@ export class Store {
 		delete line.dev;
 		this.log.push({ ...line, dev: this.ownDir });
 		await this.ensureFolder(this.ownLog);
-		await this.app.vault.adapter.append(this.ownLog, JSON.stringify(line) + '\n');
+		// a line cut short by a crash must not take this one with it: once per run, the file is checked for its last newline
+		const { adapter } = this.app.vault;
+		let start = '';
+		if (!this.logEndChecked && (await adapter.exists(this.ownLog))) {
+			const old = await adapter.read(this.ownLog);
+			if (old && !old.endsWith('\n')) start = '\n';
+		}
+		await adapter.append(this.ownLog, start + JSON.stringify(line) + '\n');
+		this.logEndChecked = true;
 	}
+	private logEndChecked = false;
 
 	/** Takes back the last line of THIS device's log (undo) when it is the grade of `id`; every other line keeps its bytes. */
 	async popLog(id: string): Promise<void> {
