@@ -28,11 +28,15 @@ export function formatInterval(ms: number): string {
 	return `${Math.round(h / 24)}d`;
 }
 
-/** When a card in review comes back, in calendar days (it is due from the start of that day); otherwise the time left. */
+/**
+ * When a card in review comes back, in calendar days (it is due from the start of that day); otherwise the time left.
+ * A card already due that is not asked today (a sibling of it was) comes `tomorrow`.
+ */
 export function dueLabel(card: FsrsCard, now: Date): string {
 	const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 	const days = Math.round((startOf(card.due) - startOf(now)) / 86_400_000);
-	return card.state === State.Review && days >= 1 ? `${days}d` : formatInterval(card.due.getTime() - now.getTime());
+	if (card.state === State.Review) return days >= 1 ? `${days}d` : 'tomorrow';
+	return card.due <= now ? 'tomorrow' : formatInterval(card.due.getTime() - now.getTime());
 }
 
 /**

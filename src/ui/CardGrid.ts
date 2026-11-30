@@ -150,7 +150,8 @@ export class CardGrid extends Component {
 				if (!row.today) info.createSpan({ text: 'tomorrow' });
 				return;
 			}
-			info.createSpan({ text: row.today ? 'today' : row.due ? `in ${dueLabel(item.fsrs as FsrsCard, now)}` : '—', cls: row.today ? 'is-due' : '' });
+			const when = row.due ? dueLabel(item.fsrs as FsrsCard, now) : '—';
+			info.createSpan({ text: row.today ? 'today' : when === 'tomorrow' || when === '—' ? when : `in ${when}`, cls: row.today ? 'is-due' : '' });
 			info.createSpan({ text: row.memory === null ? '—' : `${Math.round(row.memory * 100)}%` });
 			return;
 		}

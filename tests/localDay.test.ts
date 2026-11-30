@@ -48,3 +48,17 @@ describe('a day is the local calendar day, for FSRS too', () => {
 		expect(fresh.card.due.getTime() - now.getTime()).toBe(10 * 60_000);
 	});
 });
+
+describe('when a card held back comes', () => {
+	it('says tomorrow for a card due today or before that is not in today\'s queue (a sibling was asked)', async () => {
+		const { dueLabel } = await import('../src/core/scheduler');
+		const now = new Date(2026, 10, 30, 12, 0);
+		const overdue = { ...card(), due: new Date(2026, 10, 27, 9, 0) };
+		expect(dueLabel(overdue, now)).toBe('tomorrow');
+		expect(dueLabel({ ...card(), due: new Date(2026, 10, 30, 22, 0) }, now)).toBe('tomorrow');
+		expect(dueLabel({ ...card(), state: State.Relearning, due: new Date(2026, 10, 30, 11, 0) }, now)).toBe('tomorrow');
+		// still due later: unchanged
+		expect(dueLabel({ ...card(), due: new Date(2026, 11, 2, 9, 0) }, now)).toBe('2d');
+		expect(dueLabel({ ...card(), state: State.Relearning, due: new Date(2026, 10, 30, 12, 6) }, now)).toBe('6m');
+	});
+});
