@@ -799,7 +799,7 @@ export class ReviewView extends ItemView {
 			this.drawTimes(col, (m) => this.keepGoing(m));
 		}
 		const links = col.createDiv({ cls: 'revisit-links' });
-		links.createEl('a', { text: 'New card', cls: 'revisit-link' }).onclick = () => this.plugin.openCreate({ onSaved: () => (n ? this.show('done') : void this.begin()) });
+		links.createEl('a', { text: 'New card', cls: 'revisit-link' }).onclick = () => this.plugin.openCreate({ ...(this.deck ? { deck: this.deck } : {}), onSaved: () => (n ? this.show('done') : void this.begin()) });
 		this.decksLink(links);
 		// a touch screen has no Ctrl+Z: the grade that ended the session can still be taken back
 		if (Platform.isMobile && this.undo.length) links.createEl('a', { text: 'Undo', cls: 'revisit-link' }).onclick = () => void this.undoLast();
