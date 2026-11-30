@@ -163,10 +163,13 @@ export function buildQueue(items: QueueItem[], o: { now: Date; log: RevlogEntry[
 	const { graded, introduced } = today(o.log, o.now);
 	const pool = items.filter((it) => !it.suspended);
 	const r = (it: QueueItem) => o.retrievability(it.fsrs as FsrsCard, o.now);
-	const reviews = dueReviews(pool, o.now).sort((a, b) => r(a) - r(b));
+	const due = dueReviews(pool, o.now);
+	// learning steps first, soonest first: their retrievability reads ~1 within a day, which would put them last
+	const steps = due.filter((it) => learning(it.fsrs as FsrsCard)).sort((a, b) => (a.fsrs as FsrsCard).due.getTime() - (b.fsrs as FsrsCard).due.getTime());
+	const reviews = due.filter((it) => !learning(it.fsrs as FsrsCard)).sort((a, b) => r(a) - r(b));
 	const allowed = Math.max(0, NEW_PER_DAY - introduced);
 	// siblings are buried before the cap, so a cloze with three highlights takes one of the slots, not three
-	const kept = burySiblings(interleave(reviews).concat(pool.filter((it) => isNew(it.fsrs))), graded);
+	const kept = burySiblings(steps.concat(interleave(reviews), pool.filter((it) => isNew(it.fsrs))), graded);
 	return kept.filter((it) => !isNew(it.fsrs)).concat(interleave(kept.filter((it) => isNew(it.fsrs)).slice(0, allowed)));
 }
 

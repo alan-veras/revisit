@@ -157,3 +157,13 @@ describe('next card label', () => {
 		expect(extra([card('lstp009')], { lstp009: step })).toHaveLength(0);
 	});
 });
+
+describe('learning steps already due', () => {
+	const seen = (due: Date): CardState => ({ st: 'active', fsrs: { ...reviewed(due).fsrs!, last_review: at(-10).toISOString() } });
+	it('come before the reviews, so a short session still asks them', () => {
+		const step = toStored({ ...freshCard(now), state: 3, due: at(-0.5), stability: 1, difficulty: 5, reps: 3, last_review: at(-0.51) });
+		const state = { lrel001: { st: 'active' as const, fsrs: step }, lrev001: seen(at(-3)), lrev002: seen(at(-1)) };
+		const q = queue([card('lrev001'), card('lrev002'), card('lrel001')], state);
+		expect(q[0]?.key).toBe('lrel001');
+	});
+});
