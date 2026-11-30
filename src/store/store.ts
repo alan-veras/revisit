@@ -2,7 +2,7 @@ import { App, normalizePath, Notice, TAbstractFile, TFile, Vault } from 'obsidia
 import { inDeck } from '../core/decks';
 import { remapClozes } from '../core/queue';
 import { DAY_RE, isGeneratedDay, isHistoryDay } from '../core/history';
-import { appendCard, deckPath, ensureIds, newId, parseCardFile, removeCard, replaceCard, serializeCard } from '../core/format';
+import { appendCard, deckPath, ensureIds, newId, parseCardFile, removeCard, replaceCard, SeenIds, serializeCard } from '../core/format';
 import type { Card, CardState, RevlogEntry } from '../core/types';
 import { DEVICES_DIR, isConflictPath, mergeLogs, mergeStates, newDeviceId, parseLogLines, parseStateText } from './data';
 
@@ -168,19 +168,32 @@ export class Store {
 	}
 
 	private async readCards(): Promise<void> {
-		const files = this.folderFiles().filter((f) => !this.isDevicePath(f.path) && !isConflictPath(f.path));
+		const all = this.folderFiles().filter((f) => !this.isDevicePath(f.path));
+		await this.reportConflicts(all.filter((f) => isConflictPath(f.path)));
+		const files = all.filter((f) => !isConflictPath(f.path));
 		const texts = await Promise.all(files.map((f) => this.app.vault.cachedRead(f)));
 		const taken = new Set<string>();
 		texts.forEach((t) => parseCardFile(t).forEach((c) => c.id && taken.add(c.id)));
+		// ids are checked in path order, so every device gives the same ones
+		const seen: SeenIds = new Map();
+		const byPath = [...files.keys()].sort((a, b) => ((files[a]?.path ?? '') < (files[b]?.path ?? '') ? -1 : 1));
+		for (const i of byPath) {
+			const file = files[i];
+			if (!file) continue;
+			const text = texts[i] ?? '';
+			// tried on a copy first: the file is written only when it needs ids, and then from what it holds when written
+			if (!ensureIds(text, new Set(taken), new Map(seen), file.path).added) {
+				ensureIds(text, taken, seen, file.path);
+				continue;
+			}
+			let written = text;
+			await this.app.vault.process(file, (now) => (written = ensureIds(now, taken, seen, file.path).text));
+			texts[i] = written;
+		}
 		this.cards = [];
 		const empty: string[] = [];
 		for (const [i, file] of files.entries()) {
-			let text = texts[i] ?? '';
-			const fixed = ensureIds(text, taken);
-			if (fixed.added) {
-				text = fixed.text;
-				await this.app.vault.modify(file, text);
-			}
+			const text = texts[i] ?? '';
 			const cards = parseCardFile(text);
 			// a day file the history wrote is not a deck; any other file there, with a date for a name or not, is
 			const day = this.dayOf(file.path);
@@ -189,6 +202,18 @@ export class Store {
 			if (!cards.length && !file.path.includes('.backup-')) empty.push(file.path);
 		}
 		this.emptyFiles = empty;
+	}
+
+	/** sync conflict copies already reported in this run */
+	private reported = new Set<string>();
+
+	/** A sync conflict copy is never read; one that holds cards is said once, so its cards can be merged by hand. */
+	private async reportConflicts(files: TFile[]): Promise<void> {
+		for (const f of files) {
+			if (this.reported.has(f.path)) continue;
+			this.reported.add(f.path);
+			if (parseCardFile(await this.app.vault.cachedRead(f)).length) new Notice(`Revisit: ${f.path} is a sync conflict copy with cards, which are not read. Move what is missing into its deck, then delete it.`);
+		}
 	}
 
 	/** Writes a day file of the history when its text changed. Only a file Revisit wrote (or an empty one) is ever replaced. */

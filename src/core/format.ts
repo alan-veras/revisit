@@ -238,16 +238,59 @@ function idLineFor(lines: string[], start: number, end: number): number {
 	return -1;
 }
 
-/** Gives an id to every card without one; returns the new text (or the same). */
-export function ensureIds(text: string, taken: Set<string>, random?: () => number): { text: string; added: number } {
+/**
+ * An id made from the text of a card (FNV-1a of front and back), so two devices that give an id to the same card give
+ * the same one; a taken id moves on to the next variant, the same way everywhere.
+ */
+export function contentId(card: { front: string; back: string }, taken: Set<string>): string {
+	for (let n = 0; ; n++) {
+		let h = 0x811c9dc5;
+		for (const ch of `${card.front}\n${card.back}${n ? `\n${n}` : ''}`) {
+			h ^= ch.codePointAt(0) ?? 0;
+			h = Math.imul(h, 0x01000193);
+		}
+		const id = 'l' + ((h >>> 0) % 36 ** 5).toString(36).padStart(5, '0');
+		if (!taken.has(id)) {
+			taken.add(id);
+			return id;
+		}
+	}
+}
+
+/** Where a card was first seen with an id: its file and its text. */
+export type SeenIds = Map<string, { file: string; body: string }>;
+
+/**
+ * Gives an id to every card without one, and a new one to a card whose id an earlier card already has (a block copied
+ * with its id), so that each keeps a schedule of its own. Files are to be read in the same order on every device.
+ * The same card in two files (a move halfway: written to the new deck first) keeps its id in both.
+ * Returns the new text (or the same).
+ */
+export function ensureIds(text: string, taken: Set<string>, seen: SeenIds = new Map(), file = ''): { text: string; added: number } {
 	const lines = text.split('\n');
 	let added = 0;
 	for (const block of splitBlocks(text)) {
 		const card = parseBlock(block);
-		if (!card || card.id) continue;
+		if (!card) continue;
+		const body = `${card.front}\n${card.back}`;
+		if (card.id) {
+			const first = seen.get(card.id);
+			if (!first) seen.set(card.id, { file, body });
+			if (!first || (first.file !== file && first.body === body)) continue;
+			const id = card.id;
+			const at = [...lines.keys()].filter((i) => i >= block.start && i <= block.end && ID_RE.exec(lines[i] ?? '')?.[1] === id).pop();
+			if (at === undefined) continue;
+			const fresh = contentId(card, taken);
+			seen.set(fresh, { file, body });
+			lines[at] = (lines[at] as string).replace(ID_RE, (m) => m.replace(`^${id}`, `^${fresh}`));
+			added++;
+			continue;
+		}
 		const at = idLineFor(lines, block.start, block.end);
 		if (at < 0) continue;
-		lines[at] = `${(lines[at] as string).replace(/\s+$/, '')} ^${newId(taken, random)}`;
+		const id = contentId(card, taken);
+		seen.set(id, { file, body });
+		lines[at] = `${(lines[at] as string).replace(/\s+$/, '')} ^${id}`;
 		added++;
 	}
 	return { text: added ? lines.join('\n') : text, added };
