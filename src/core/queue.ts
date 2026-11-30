@@ -93,7 +93,9 @@ export function interleave(items: QueueItem[]): QueueItem[] {
 	const groups = new Map<string, QueueItem[]>();
 	for (const it of items) {
 		const key = it.card.topics[0] ?? '';
-		groups.set(key, [...(groups.get(key) ?? []), it]);
+		const group = groups.get(key);
+		if (group) group.push(it);
+		else groups.set(key, [it]);
 	}
 	const lists = [...groups.values()];
 	const out: QueueItem[] = [];

@@ -178,3 +178,12 @@ describe('a cloze highlight in relearning', () => {
 		expect(queue([cloze], after, [entry('lclz001', false)]).map((i) => i.key)).toEqual(['lclz001-c2']);
 	});
 });
+
+describe('mixing topics', () => {
+	it('takes linear time: 20 000 cards of one topic in well under a second', () => {
+		const items = buildItems(Array.from({ length: 20_000 }, (_, i) => card(`l${i.toString(36).padStart(5, '0')}`, { topics: ['A'] })), {});
+		const t = performance.now();
+		expect(interleave(items)).toHaveLength(20_000);
+		expect(performance.now() - t).toBeLessThan(300);
+	});
+});
