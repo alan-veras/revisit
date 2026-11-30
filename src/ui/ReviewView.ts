@@ -794,8 +794,9 @@ export class ReviewView extends ItemView {
 		const more = extra.length ? extra : learnAhead(items, now);
 		this.more = more;
 		if (more.length) {
-			// cards of today left over, or a step due soon: keep going; otherwise only new past the cap or ahead of their day
-			col.createDiv({ text: left.length || !extra.length ? 'Keep going?' : 'Ahead of schedule?', cls: 'revisit-muted' });
+			// cards of today left over, or a step due soon: keep going; otherwise new past the daily cap (said so) or ahead of their day
+			const text = left.length || !extra.length ? 'Keep going?' : extra.some((it) => isNew(it.fsrs)) ? "New cards past today's limit?" : 'Ahead of schedule?';
+			col.createDiv({ text, cls: 'revisit-muted' });
 			this.drawTimes(col, (m) => this.keepGoing(m));
 		}
 		const links = col.createDiv({ cls: 'revisit-links' });
@@ -936,7 +937,8 @@ export class ReviewView extends ItemView {
 		// Start sits by the title, so a deck of a thousand cards never hides it
 		const ahead = queue.length ? [] : this.aheadQueue(deck);
 		if (queue.length || ahead.length) {
-			const go = head.createEl('button', { text: queue.length ? 'Start' : 'Review ahead', cls: 'revisit-deck-go' + (queue.length ? ' mod-cta' : '') });
+			// what ahead holds first: new cards past the daily cap, said so, or reviews ahead of their day
+			const go = head.createEl('button', { text: queue.length ? 'Start' : ahead.some((it) => isNew(it.fsrs)) ? 'More new cards' : 'Review ahead', cls: 'revisit-deck-go' + (queue.length ? ' mod-cta' : '') });
 			go.onclick = () => (this.asking() ? this.closeAsk() : this.askTime());
 			// nothing now: say when the next card comes (a learning step in minutes, or tomorrow)
 		} else head.createDiv({ text: nextCardLabel(this.items(deck), now) ?? 'Nothing to review', cls: 'revisit-muted revisit-deck-go' });
