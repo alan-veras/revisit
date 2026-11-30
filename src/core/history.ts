@@ -1,5 +1,5 @@
 import { clozes, hideCloze } from './format';
-import type { Card, RevlogEntry } from './types';
+import { Card, GRADES, RevlogEntry } from './types';
 
 /** Old lines carry no session: a pause longer than this on the same device starts a new one. */
 export const SESSION_GAP_MS = 10 * 60_000;
@@ -12,47 +12,31 @@ export interface Session {
 	entries: RevlogEntry[];
 }
 
-export type HistoryLang = 'en' | 'pt';
+const GRADE_NAMES = GRADES.map((g) => g.name);
+const DELETED = '(deleted card)';
+const DAILY = 'Cards reviewed today';
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-interface Labels {
-	grades: [string, string, string, string];
-	deleted: string;
-	daily: string;
-	months: string[];
-	title: (d: Date, months: string[]) => string;
-	time: (d: Date) => string;
-	count: (n: number, one: string, many: string) => string;
-	card: [string, string];
-	session: [string, string];
-}
+/** What 1.5.0 could write in Portuguese: only matched, so those files and daily lines are rewritten in English. */
+const OLD_PT = {
+	grades: ['De novo', 'Difícil', 'Bom', 'Fácil'],
+	daily: 'Cartões revisados hoje',
+	months: ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'],
+};
 
 const pad = (n: number) => String(n).padStart(2, '0');
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const titleOf = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 
-export const LABELS: Record<HistoryLang, Labels> = {
-	en: {
-		grades: ['Again', 'Hard', 'Good', 'Easy'],
-		deleted: '(deleted card)',
-		daily: 'Cards reviewed today',
-		months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
-		title: (d, m) => `${d.getDate()} ${m[d.getMonth()]} ${d.getFullYear()}`,
-		time: (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`,
-		count: plural,
-		card: ['card', 'cards'],
-		session: ['session', 'sessions'],
-	},
-	pt: {
-		grades: ['De novo', 'Difícil', 'Bom', 'Fácil'],
-		deleted: '(cartão apagado)',
-		daily: 'Cartões revisados hoje',
-		months: ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'],
-		title: (d, m) => `${d.getDate()} de ${m[d.getMonth()]} de ${d.getFullYear()}`,
-		time: (d) => `${pad(d.getHours())}h${pad(d.getMinutes())}`,
-		count: plural,
-		card: ['cartão', 'cartões'],
-		session: ['sessão', 'sessões'],
-	},
-};
+/** How long after the grade the card was scheduled to come back; empty for lines logged without it. */
+function againIn(e: RevlogEntry): string {
+	const ms = Date.parse(e.due ?? '') - Date.parse(e.t);
+	if (!(ms > 0)) return '';
+	const minutes = Math.max(1, Math.round(ms / 60_000));
+	const hours = Math.round(ms / 3_600_000);
+	const left = minutes < 60 ? plural(minutes, 'minute') : hours < 24 ? plural(hours, 'hour') : plural(Math.max(1, Math.round(ms / 86_400_000)), 'day');
+	return ` · again in ${left}`;
+}
 
 /** Local calendar day, `YYYY-MM-DD`. */
 export function dayOf(time: number): string {
@@ -167,18 +151,18 @@ const dateOf = (day: string): Date => {
 const escapeRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * True when `text` is what `renderDay` writes for `day`, in any language (or is empty): the only files the history
- * may rewrite. A note someone wrote, even with a date for a name, is never one.
+ * True when `text` is what `renderDay` writes for `day`, or what it wrote in Portuguese (or is empty): the only files
+ * the history may rewrite. A note someone wrote, even with a date for a name, is never one.
  */
 export function isGeneratedDay(text: string, day: string): boolean {
 	const lines = text.split(/\r?\n/).filter((l) => l.trim());
 	if (!lines.length) return true;
-	const langs = Object.values(LABELS);
-	if (!langs.some((L) => lines[0] === `# ${L.title(dateOf(day), L.months)}`)) return false;
-	const counts = langs.flatMap((L) => L.card).map(escapeRe).join('|');
-	const session = new RegExp(`^## \\d{2}(?::|h)\\d{2}, \\d+ min, \\d+ (?:${counts})$`);
-	const grades = langs.flatMap((L) => L.grades).map(escapeRe).join('|');
-	const item = new RegExp(` · (?:${grades}|\\d+)$`);
+	const d = dateOf(day);
+	const titles = [`# ${titleOf(d)}`, `# ${d.getDate()} de ${OLD_PT.months[d.getMonth()]} de ${d.getFullYear()}`];
+	if (!titles.includes(lines[0] ?? '')) return false;
+	const session = /^## \d{2}[:h]\d{2}, \d+ min, \d+ (?:cards?|cartão|cartões)$/;
+	const grades = [...GRADE_NAMES, ...OLD_PT.grades].join('|');
+	const item = new RegExp(` · (?:${grades}|\\d+)(?: · again in \\d+ (?:minute|hour|day)s?)?$`);
 	let inSession = false;
 	for (const l of lines.slice(1)) {
 		if (session.test(l)) inSession = true;
@@ -188,28 +172,27 @@ export function isGeneratedDay(text: string, day: string): boolean {
 }
 
 /** The history file of one day: always built whole from the log, so every device writes the same text. */
-export function renderDay(day: string, list: Session[], cards: Card[], lang: HistoryLang = 'en'): string {
-	const L = LABELS[lang];
+export function renderDay(day: string, list: Session[], cards: Card[]): string {
 	const byId = new Map(cards.filter((c) => c.id).map((c) => [c.id as string, c]));
-	const out = [`# ${L.title(dateOf(day), L.months)}`];
+	const out = [`# ${titleOf(dateOf(day))}`];
 	for (const s of list) {
 		const minutes = Math.max(1, Math.round((s.end - s.start) / 60_000));
-		out.push('', `## ${L.time(new Date(s.start))}, ${minutes} min, ${L.count(cardCount([s]), ...L.card)}`, '');
+		const at = new Date(s.start);
+		out.push('', `## ${pad(at.getHours())}:${pad(at.getMinutes())}, ${minutes} min, ${plural(cardCount([s]), 'card')}`, '');
 		for (const e of s.entries) {
-			const grade = L.grades[e.grade - 1] ?? String(e.grade);
+			const grade = GRADE_NAMES[e.grade - 1] ?? String(e.grade);
 			const found = describe(e.id, byId);
 			const front = found ? shortText(found.front) || (found.card.id ?? '') : '';
-			const link = found && found.card.file && found.card.id ? cardLink(found.card.file, found.card.id ?? '', front) : L.deleted;
-			out.push(`- ${link} · ${grade}`);
+			const link = found && found.card.file && found.card.id ? cardLink(found.card.file, found.card.id ?? '', front) : DELETED;
+			out.push(`- ${link} · ${grade}${againIn(e)}`);
 		}
 	}
 	return out.join('\n') + '\n';
 }
 
 /** The one line the daily note gets. `target` is the history file, without `.md`. */
-export function dailyLine(target: string, list: Session[], lang: HistoryLang = 'en'): string {
-	const L = LABELS[lang];
-	return `- [[${target}|${L.daily}]]: ${L.count(list.length, ...L.session)}, ${L.count(cardCount(list), ...L.card)}`;
+export function dailyLine(target: string, list: Session[]): string {
+	return `- [[${target}|${DAILY}]]: ${plural(list.length, 'session')}, ${plural(cardCount(list), 'card')}`;
 }
 
 const headingRe = /^(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;
@@ -261,14 +244,9 @@ export function cleanHeading(heading: string): string {
 	return heading.trim().replace(/^#+[ \t]*/, '').trim();
 }
 
-/** The daily line as `dailyLine` writes it for `target`, in any language, and nothing else. */
+/** The daily line as `dailyLine` writes it for `target`, or wrote it in Portuguese, and nothing else. */
 function ownLine(target: string): RegExp {
-	const langs = Object.values(LABELS);
-	const alt = (words: string[]) => [...new Set(words)].map(escapeRe).join('|');
-	const label = alt(langs.map((L) => L.daily));
-	const sessions = alt(langs.flatMap((L) => L.session));
-	const cards = alt(langs.flatMap((L) => L.card));
-	return new RegExp(`^- \\[\\[${escapeRe(target)}\\|(?:${label})\\]\\]: \\d+ (?:${sessions}), \\d+ (?:${cards})$`);
+	return new RegExp(`^- \\[\\[${escapeRe(target)}\\|(?:${DAILY}|${OLD_PT.daily})\\]\\]: \\d+ (?:sessions?|sessão|sessões), \\d+ (?:cards?|cartão|cartões)$`);
 }
 
 /**

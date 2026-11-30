@@ -30,7 +30,6 @@ export default class RevisitPlugin extends Plugin {
 			folder,
 			retention: retention >= 0.7 && retention <= 0.95 ? retention : DEFAULT_SETTINGS.retention,
 			historyFolder: text('historyFolder', DEFAULT_SETTINGS.historyFolder),
-			historyLang: this.rawData.historyLang === 'pt' ? 'pt' : 'en',
 			dailyPath: text('dailyPath', DEFAULT_SETTINGS.dailyPath),
 			dailyHeading: text('dailyHeading', DEFAULT_SETTINGS.dailyHeading),
 		};
@@ -111,9 +110,9 @@ export default class RevisitPlugin extends Plugin {
 	 * Returns what was written, or null when it failed as a whole; failed days get a notice.
 	 */
 	writeHistory(days?: string[], emptyable: string[] = []): Promise<HistoryResult | null> {
-		const { historyLang: lang, dailyPath, dailyHeading } = this.settings;
+		const { dailyPath, dailyHeading } = this.settings;
 		const run = this.writing.then(() =>
-			writeHistory(this.app, this.store, { lang, dailyPath, dailyHeading, formatDay: (day, template) => normalizePath(moment(day, 'YYYY-MM-DD').format(template)) }, days, emptyable),
+			writeHistory(this.app, this.store, { dailyPath, dailyHeading, formatDay: (day, template) => normalizePath(moment(day, 'YYYY-MM-DD').format(template)) }, days, emptyable),
 		);
 		const done = run.then(
 			(r) => {

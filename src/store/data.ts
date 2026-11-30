@@ -23,6 +23,7 @@ function toEntry(raw: Record<string, unknown>): RevlogEntry {
 	const state = raw.state ?? raw.estado;
 	if (state !== undefined) entry.state = Number(state);
 	if (typeof raw.s === 'string' && raw.s) entry.s = raw.s;
+	if (typeof raw.due === 'string' && raw.due) entry.due = raw.due;
 	return entry;
 }
 

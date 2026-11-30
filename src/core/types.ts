@@ -42,6 +42,8 @@ export interface RevlogEntry {
 	state?: number;
 	/** the session it was graded in (lines of versions before 1.5.0 have none) */
 	s?: string;
+	/** ISO time the grade scheduled the card for (lines of versions up to 1.5.0 have none) */
+	due?: string;
 	/** device folder the line was read from; set when reading, never written */
 	dev?: string;
 }

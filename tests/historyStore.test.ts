@@ -15,6 +15,7 @@ vi.mock('obsidian', () => {
 
 const { TFile } = await import('obsidian');
 const { Store } = await import('../src/store/store');
+const { parseLogLines } = await import('../src/store/data');
 
 const CARD = 'Front: USER\nBack: CARD ^luser1\n';
 
@@ -46,6 +47,19 @@ function fakeApp(files: Map<string, string>, unindexed = new Set<string>()) {
 }
 
 describe('B1: the history folder holds decks too', () => {
+	it('undo takes the scheduled time away with its line; the earlier line keeps its own', async () => {
+		const files = new Map<string, string>();
+		const app = fakeApp(files) as { vault: { adapter: { append?: (p: string, t: string) => Promise<void> } } };
+		app.vault.adapter.append = (p, t) => Promise.resolve(void files.set(p, (files.get(p) ?? '') + t));
+		const store = new Store(app as never, () => 'R', () => 'History');
+		const entry = { id: 'aaaaaa', grade: 3, seconds: 1, type: 'Question', new: false, extra: false };
+		await store.appendLog({ ...entry, t: '2026-11-29T12:00:00.000Z', due: '2026-11-29T12:10:00.000Z' });
+		await store.appendLog({ ...entry, t: '2026-11-29T12:11:00.000Z', due: '2026-12-11T12:11:00.000Z' });
+		await store.popLog('aaaaaa');
+		const text = files.get('R/devices/aaaaaa/review-log.jsonl') ?? '';
+		expect(parseLogLines(text).entries.map((x) => x.due)).toEqual(['2026-11-29T12:10:00.000Z']);
+	});
+
 	it('reads decks in the history folder and day files with cards; hides only day files without cards', async () => {
 		const files = new Map([
 			['R/History/Rome.md', 'Front: Rome?\nBack: Italy ^lrome1\n'],

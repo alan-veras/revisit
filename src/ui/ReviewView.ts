@@ -616,7 +616,7 @@ export class ReviewView extends ItemView {
 		// scheduled from the moment of the grade: a card left open for a while is not dated back
 		const now = new Date();
 		const next = this.plugin.scheduler.preview(item.fsrs ?? freshCard(now), now)[grade].card;
-		const entry = { id: item.key, t: now.toISOString(), grade, seconds: Math.round((Date.now() - this.shownAt) / 1000), type: item.card.type, new: isNew(item.fsrs), extra: false, state: item.fsrs?.state ?? 0, s: this.session };
+		const entry = { id: item.key, t: now.toISOString(), grade, seconds: Math.round((Date.now() - this.shownAt) / 1000), type: item.card.type, new: isNew(item.fsrs), extra: false, state: item.fsrs?.state ?? 0, s: this.session, due: next.due.toISOString() };
 		const before = store.state[item.key];
 		store.setEntry(item.key, { ...before, st: before?.st ?? 'active', fsrs: toStored(next) });
 		const undo: Undo = { item, index: this.index, gen: this.gen, before, fsrs: item.fsrs, day: dayOf(now.getTime()) };

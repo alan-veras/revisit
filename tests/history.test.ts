@@ -75,12 +75,6 @@ describe('day file', () => {
 		);
 	});
 
-	it('in Portuguese', () => {
-		const list = sessionsByDay(devB).get('2026-11-29') ?? [];
-		expect(renderDay('2026-11-29', list, cards, 'pt')).toBe('# 29 de novembro de 2026\n\n## 15h30, 1 min, 1 cartão\n\n- (cartão apagado) · De novo\n');
-		expect(dailyLine('R/History/2026-11-29', list, 'pt')).toBe('- [[R/History/2026-11-29|Cartões revisados hoje]]: 1 sessão, 1 cartão');
-	});
-
 	it('the daily line counts sessions and distinct cards', () => {
 		const list = sessions([e('a', '2026-11-29T12:00:00Z', { s: 'x' }), e('a', '2026-11-29T12:01:00Z', { s: 'x' }), e('b', '2026-11-29T13:00:00Z', { s: 'y' })]);
 		expect(dailyLine('R/History/2026-11-29', list)).toBe('- [[R/History/2026-11-29|Cards reviewed today]]: 2 sessions, 2 cards');
@@ -139,7 +133,7 @@ describe('writeHistory', () => {
 	let files = new Map<string, string>();
 	// stands in for moment: enough for this template
 	const formatDay = (day: string, template: string) => template.replace('YYYY-MM-DD', day).replace('YYYY', day.slice(0, 4)).replace('[Daily Log]', 'Daily Log');
-	const o = { lang: 'en' as const, dailyPath: 'bujo/YYYY/[Daily Log]/YYYY-MM-DD', dailyHeading: 'Revisit', formatDay };
+	const o = { dailyPath: 'bujo/YYYY/[Daily Log]/YYYY-MM-DD', dailyHeading: 'Revisit', formatDay };
 	const daily = 'bujo/2026/Daily Log/2026-11-29.md';
 
 	it('writes every day, updates dailies that exist and never creates one', async () => {
@@ -259,10 +253,9 @@ describe('links (S2)', () => {
 
 describe('R1: only files the history wrote', () => {
 	const cards = [card('aaaaaa', 'Q one')];
-	it('recognises its own output in both languages, and nothing else', () => {
+	it('recognises its own output and nothing else', () => {
 		const list = sessions([e('aaaaaa', '2026-11-29T12:00:00Z'), e('gone11', '2026-11-29T12:01:00Z', { grade: 1 })]);
 		expect(isGeneratedDay(renderDay('2026-11-29', list, cards), '2026-11-29')).toBe(true);
-		expect(isGeneratedDay(renderDay('2026-11-29', list, cards, 'pt'), '2026-11-29')).toBe(true);
 		expect(isGeneratedDay(renderDay('2026-11-29', [], cards), '2026-11-29')).toBe(true);
 		expect(isGeneratedDay('', '2026-11-29')).toBe(true);
 		// another day's title, a note under the right title, a list before any session
@@ -315,5 +308,48 @@ describe('R2, R6, R7', () => {
 		const list = sessions([e('a', '2026-11-30T02:58:00Z', { s: 'x', seconds: 5 }), e('b', '2026-11-30T03:00:30Z', { s: 'x', seconds: 60 })]);
 		expect(list).toHaveLength(1);
 		expect(sessionsByDay(list.flatMap((x) => x.entries)).has('2026-11-30')).toBe(false);
+	});
+});
+
+describe('again in', () => {
+	const cards = [card('aaaaaa', 'Q one'), card('cccccc', '==One== and ==two==', 'R/AWS.md', 'Cloze')];
+	const t = '2026-11-29T12:00:00.000Z';
+	const after = (ms: number) => new Date(Date.parse(t) + ms).toISOString();
+	const min = 60_000;
+	const day = 86_400_000;
+	const lines = (log: RevlogEntry[]) => renderDay('2026-11-29', sessions(log), cards).split('\n').filter((l) => l.startsWith('- '));
+
+	it('says days, or minutes and hours under a day, and nothing for old lines', () => {
+		const cases: [number, string][] = [[min, '1 minute'], [10 * min, '10 minutes'], [60 * min, '1 hour'], [5 * 60 * min, '5 hours'], [day, '1 day'], [12 * day, '12 days']];
+		const out = lines(cases.map(([ms]) => e('aaaaaa', t, { s: 'x', due: after(ms) })));
+		expect(out.map((l) => l.split(' · again in ')[1])).toEqual(cases.map(([, text]) => text));
+		expect(lines([e('aaaaaa', t)])).toEqual(['- [[R/AWS#^aaaaaa|Q one]] · Good']);
+	});
+
+	it('keeps each review its own value through parsing and the merge of devices, cloze highlights included', () => {
+		const line = (id: string, at: string, due: string) => JSON.stringify({ ...e(id, at, { grade: 4 }), due });
+		const a = parseLogLines(line('cccccc', t, after(12 * day))).entries;
+		const b = parseLogLines(line('cccccc-c2', after(min), after(min + day))).entries;
+		const log = mergeLogs([b, a]);
+		expect(lines(log)).toEqual(['- [[R/AWS#^cccccc|___ and two]] · Easy · again in 12 days', '- [[R/AWS#^cccccc|One and ___]] · Easy · again in 1 day']);
+		expect(isGeneratedDay(renderDay('2026-11-29', sessions(log), cards), '2026-11-29')).toBe(true);
+	});
+});
+
+describe('Portuguese history of 1.5.0', () => {
+	const old = '# 29 de novembro de 2026\n\n## 09h00, 1 min, 1 cartão\n\n- (cartão apagado) · De novo\n- [[R/AWS#^aaaaaa|Pergunta?]] · Fácil\n';
+	const target = 'R/History/2026-11-29';
+
+	it('is still recognised as written by Revisit', () => {
+		expect(isGeneratedDay(old, '2026-11-29')).toBe(true);
+		expect(isGeneratedDay(old + 'minha nota\n', '2026-11-29')).toBe(false);
+	});
+
+	it('its daily line is replaced in place, once, and the rest is kept', () => {
+		const before = `## Revisão\n\n- minha nota\n- [[${target}|Cartões revisados hoje]]: 2 sessões, 9 cartões\n\n## Outro\n`;
+		const line = dailyLine(target, sessions([e('aaaaaa', '2026-11-29T12:00:00Z')]));
+		const next = updateDaily(before, 'Revisão', target, line);
+		expect(next).toBe(`## Revisão\n\n- minha nota\n- [[${target}|Cards reviewed today]]: 1 session, 1 card\n\n## Outro\n`);
+		expect(updateDaily(next, 'Revisão', target, line)).toBe(next);
 	});
 });

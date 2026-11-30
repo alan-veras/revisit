@@ -1,5 +1,4 @@
 import { App, moment, normalizePath, PluginSettingTab, SettingDefinitionItem } from 'obsidian';
-import type { HistoryLang } from './core/history';
 import type RevisitPlugin from './main';
 import { dailyNotePath } from './store/history';
 
@@ -8,13 +7,12 @@ export interface RevisitSettings {
 	retention: number;
 	/** inside the cards folder */
 	historyFolder: string;
-	historyLang: HistoryLang;
 	/** moment format, without `.md`; empty: no daily line */
 	dailyPath: string;
 	dailyHeading: string;
 }
 
-export const DEFAULT_SETTINGS: RevisitSettings = { folder: 'Revisit', retention: 0.9, historyFolder: 'History', historyLang: 'en', dailyPath: '', dailyHeading: 'Revisit' };
+export const DEFAULT_SETTINGS: RevisitSettings = { folder: 'Revisit', retention: 0.9, historyFolder: 'History', dailyPath: '', dailyHeading: 'Revisit' };
 
 const TEXT_KEYS = ['historyFolder', 'dailyPath', 'dailyHeading'] as const;
 
@@ -58,11 +56,6 @@ export class RevisitSettingTab extends PluginSettingTab {
 						control: { type: 'text', key: 'historyFolder', placeholder: DEFAULT_SETTINGS.historyFolder },
 					},
 					{
-						name: 'Language',
-						desc: 'Of the history files and the daily note line.',
-						control: { type: 'dropdown', key: 'historyLang', options: { en: 'English', pt: 'Português' } },
-					},
-					{
 						name: 'Daily note path',
 						desc: `Date format of your daily notes, without .md, for example YYYY/[Daily]/YYYY-MM-DD. Daily notes that exist get one line with the day's reviews. Empty turns it off.${today ? ` Today: ${today}` : ''}`,
 						control: { type: 'text', key: 'dailyPath', placeholder: 'YYYY-MM-DD' },
@@ -95,7 +88,6 @@ export class RevisitSettingTab extends PluginSettingTab {
 			}, 1000);
 			return;
 		} else if (key === 'retention') s.retention = Math.min(95, Math.max(70, Number(value) || 90)) / 100;
-		else if (key === 'historyLang') s.historyLang = value === 'pt' ? 'pt' : 'en';
 		// kept as typed (a space in the middle of a path is being typed); trimmed where used
 		else if ((TEXT_KEYS as readonly string[]).includes(key)) s[key as (typeof TEXT_KEYS)[number]] = String(value);
 		await this.plugin.saveSettings();

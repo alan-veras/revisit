@@ -1,9 +1,8 @@
 import type { App } from 'obsidian';
-import { dailyLine, HistoryLang, renderDay, sessionsByDay, updateDaily } from '../core/history';
+import { dailyLine, renderDay, sessionsByDay, updateDaily } from '../core/history';
 import type { Store } from './store';
 
 export interface HistoryOptions {
-	lang: HistoryLang;
 	/** moment format of the daily note path, without `.md`; empty leaves dailies alone */
 	dailyPath: string;
 	dailyHeading: string;
@@ -44,12 +43,12 @@ export async function writeHistory(app: App, store: Store, o: HistoryOptions, da
 			// a day with no review is emptied only when the session undid grades of it: another device's log for that
 			// day may not have synced yet, and a Rebuild or a session with no grade must not wipe it
 			if (!list.length && !(emptyable.includes(day) && existing.has(day))) continue;
-			await store.writeHistoryFile(`${target}.md`, renderDay(day, list, store.cards, o.lang));
+			await store.writeHistoryFile(`${target}.md`, renderDay(day, list, store.cards));
 			result.days++;
 			const path = dailyNotePath(o, day);
 			const daily = path ? app.vault.getFileByPath(path) : null;
 			if (!daily) continue;
-			const line = list.length ? dailyLine(target, list, o.lang) : null;
+			const line = list.length ? dailyLine(target, list) : null;
 			await app.vault.process(daily, (text) => updateDaily(text, o.dailyHeading, target, line));
 			result.dailies++;
 		} catch (e) {
