@@ -355,3 +355,11 @@ export function resolveOnSave(o: { front: string; back: string; context: string 
 	if (back.split(/\s+/).length <= CLOZE_MAX_WORDS && ctx) return { type: 'Cloze', front: ctx.includes(back) ? ctx.replace(back, '[...]') : '[...]', back };
 	return { error: 'Write the question: a cloze only covers a short excerpt (up to 8 words).', focus: 'front' };
 }
+
+/** An embedded picture: `![[photo.png]]` (with or without a size) or `![alt](url)`. */
+const IMAGE = /!\[\[[^\]|#]+\.(?:avif|bmp|gif|jpe?g|png|svg|webp)(?:\|[^\]]*)?\]\]|!\[[^\]]*\]\((?:<[^>]*>|[^()\s]|\([^()]*\))+(?:\s+"[^"]*")?\)/gi;
+
+export const hasImage = (md: string): boolean => md.search(IMAGE) >= 0;
+
+/** For places that hold one line of text: a picture is named as such, not by its file. */
+export const imagesAsText = (md: string): string => md.replace(IMAGE, '(image)');

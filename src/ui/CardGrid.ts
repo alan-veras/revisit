@@ -129,6 +129,17 @@ export class CardGrid extends Component {
 		};
 	}
 
+	/** The question of a tile: plain text, or rendered markdown when it holds a picture. */
+	private question(tile: Tile, cls: string): void {
+		const { picture, front } = tile.row;
+		if (!picture) {
+			tile.el.createDiv({ text: front, cls });
+			return;
+		}
+		tile.content ??= this.addChild(new Component());
+		void MarkdownRenderer.render(this.app, picture, tile.el.createDiv({ cls: `${cls} has-image` }), tile.item.card.file ?? '', tile.content);
+	}
+
 	private paint(tile: Tile, now: Date): void {
 		if (tile.content) this.removeChild(tile.content);
 		tile.content = null;
@@ -141,7 +152,7 @@ export class CardGrid extends Component {
 		setIcon(more, 'more-horizontal');
 		more.onclick = (ev) => this.menu(item, ev);
 		if (!tile.flipped) {
-			el.createDiv({ text: row.front, cls: 'revisit-card-q revisit-serif' });
+			this.question(tile, 'revisit-card-q revisit-serif');
 			const info = el.createDiv({ cls: 'revisit-card-info' });
 			const [name, cls] = NAME[row.state] ?? ['New', 'is-new'];
 			info.createSpan({ text: name, cls: `revisit-dot ${cls}` });
@@ -155,9 +166,9 @@ export class CardGrid extends Component {
 			info.createSpan({ text: row.memory === null ? '—' : `${Math.round(row.memory * 100)}%` });
 			return;
 		}
-		const content = (tile.content = this.addChild(new Component()));
+		this.question(tile, 'revisit-card-ask');
+		const content = (tile.content ??= this.addChild(new Component()));
 		const path = item.card.file ?? '';
-		el.createDiv({ text: row.front, cls: 'revisit-card-ask' });
 		const answer = el.createDiv({ cls: 'revisit-card-a revisit-serif' });
 		void MarkdownRenderer.render(this.app, faces(item).back, answer, path, content);
 		if (item.card.source) void MarkdownRenderer.render(this.app, item.card.source, el.createDiv({ cls: 'revisit-src' }), path, content);

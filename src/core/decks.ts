@@ -1,4 +1,5 @@
 import type { Card as FsrsCard } from 'ts-fsrs';
+import { hasImage, imagesAsText } from './format';
 import { faces, QueueItem } from './queue';
 import { isNew, State } from './scheduler';
 
@@ -6,6 +7,8 @@ export interface DeckRow {
 	key: string;
 	/** the question as plain text, a cloze with its blank */
 	front: string;
+	/** the question as markdown, only when it holds a picture the grid has to draw */
+	picture?: string;
 	state: State;
 	/** in today's queue */
 	today: boolean;
@@ -29,7 +32,7 @@ export interface Deck {
 
 /** Markdown marks out of a question, for a one-line preview. */
 export function plain(md: string): string {
-	return md
+	return imagesAsText(md)
 		.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
 		.replace(/\[\[([^\]]+)\]\]/g, '$1')
 		.replace(/(\*\*|==|`)/g, '')
@@ -101,7 +104,8 @@ export function groupDecks(items: QueueItem[], base: string, todayKeys: Set<stri
 		const fresh = isNew(it.fsrs);
 		const state = fresh ? State.New : (it.fsrs as FsrsCard).state;
 		const today = todayKeys.has(it.key);
-		deck.rows.push({ key: it.key, front: plain(faces(it).front), state, today, due: fresh ? null : (it.fsrs as FsrsCard).due, memory: fresh ? null : memory(it.fsrs as FsrsCard, now) });
+		const front = faces(it).front;
+		deck.rows.push({ key: it.key, front: plain(front), ...(hasImage(front) ? { picture: front } : {}), state, today, due: fresh ? null : (it.fsrs as FsrsCard).due, memory: fresh ? null : memory(it.fsrs as FsrsCard, now) });
 		if (fresh) deck.counts.new++;
 		else if (state === State.Review) deck.counts.review++;
 		else deck.counts.learning++;

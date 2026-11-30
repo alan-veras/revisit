@@ -120,6 +120,9 @@
 .revisit-card button.revisit-card-menu:hover { color: var(--text-normal); }
 .revisit-card-q, .revisit-card-ask { padding-right: 22px; }
 .revisit-card-q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; line-height: 1.4; }
+.revisit-card-q.has-image { display: block; }
+.revisit-card .has-image p { margin: 0; }
+.revisit-card .has-image img { max-width: 100%; max-height: 10em; object-fit: contain; }
 .revisit-card-info { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--size-4-3); margin-top: auto; font-size: var(--font-ui-smaller); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .revisit-card-info .is-due { color: rgb(var(--color-green-rgb)); }
 .revisit-card.is-flipped { user-select: text; }

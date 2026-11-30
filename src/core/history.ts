@@ -1,5 +1,5 @@
 import { daysBetween } from './day';
-import { clozes, hideCloze } from './format';
+import { clozes, hideCloze, imagesAsText } from './format';
 import { Card, GRADES, RevlogEntry } from './types';
 
 /** Old lines carry no session: a pause longer than this on the same device starts a new one. */
@@ -117,7 +117,7 @@ const cardCount = (list: Session[]) => new Set(list.flatMap((s) => s.entries.map
 
 /** One line of text, safe inside a wiki link alias, at most `max` characters. Single brackets stay (`arr[0]`). */
 export function shortText(text: string, max = 80): string {
-	const flat = text
+	const flat = imagesAsText(text)
 		.replace(/==|%%/g, '')
 		.replace(/\[\[([^\]|]*\|)?([^\]]*)\]\]/g, '$2')
 		.replace(/\[{2,}/g, '[')
