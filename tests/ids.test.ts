@@ -97,3 +97,47 @@ describe('card ids', () => {
 		expect(notices.filter((n) => n.includes('sync-conflict'))).toHaveLength(1);
 	});
 });
+
+describe('a card given an id of its own keeps its schedule', () => {
+	const reviewed = { st: 'active' as const, fsrs: { state: 2, stability: 30, difficulty: 5, due: '2026-12-20T12:00:00.000Z', last_review: '2026-11-20T12:00:00.000Z', elapsed_days: 0, scheduled_days: 30, learning_steps: 0, reps: 4, lapses: 0 } };
+	const stability = (store: { cards: { id: string | null }[]; state: Record<string, { fsrs?: { stability: number } }> }) => store.cards.map((c) => store.state[c.id ?? '']?.fsrs?.stability ?? null);
+
+	it('a copy pasted above the original and changed: both keep the schedule, whichever gets the new id', async () => {
+		const deck = 'Front: Capital of Spain?\nBack: Madrid\nType: Question ^labc12\n\n---\n\nFront: Capital of France?\nBack: Paris\nType: Question ^labc12\n';
+		const files = new Map([['R/Geo.md', deck]]);
+		const store = new Store(fakeApp(files), () => 'R');
+		store.state = { labc12: reviewed };
+		await store.loadCards();
+		expect(new Set(store.cards.map((c) => c.id)).size).toBe(2);
+		expect(stability(store)).toEqual([30, 30]);
+		// written to this device's state file, so it lasts and syncs
+		const saved = JSON.parse(files.get('R/devices/aaaaaa/state.json') ?? '{}') as Record<string, unknown>;
+		expect(Object.keys(saved)).toHaveLength(1);
+	});
+
+	it('a card moved by hand, arriving changed before it leaves the old deck, keeps the schedule', async () => {
+		const files = new Map([
+			['R/A.md', 'Front: Capital of France?\nBack: Paris\nType: Question ^labc12\n'],
+			['R/B.md', 'Front: Capital of France?\nBack: Paris (Île-de-France)\nType: Question ^labc12\n'],
+		]);
+		const store = new Store(fakeApp(files), () => 'R');
+		store.state = { labc12: reviewed, 'labc12-c2': reviewed };
+		await store.loadCards();
+		files.delete('R/A.md');
+		await store.loadCards();
+		expect(store.cards).toHaveLength(1);
+		expect(stability(store)).toEqual([30]);
+	});
+
+	it('never overwrites a schedule the new id already has', async () => {
+		const deck = 'Front: a\nBack: b ^labc12\n\n---\n\nFront: c\nBack: d ^labc12\n';
+		const first = new Store(fakeApp(new Map([['R/A.md', deck]])), () => 'R');
+		await first.loadCards();
+		const fresh = first.cards[1]?.id as string;
+		const files = new Map([['R/A.md', deck]]);
+		const store = new Store(fakeApp(files), () => 'R');
+		store.state = { labc12: reviewed, [fresh]: { ...reviewed, fsrs: { ...reviewed.fsrs, stability: 2 } } };
+		await store.loadCards();
+		expect(stability(store)).toEqual([30, 2]);
+	});
+});

@@ -176,6 +176,7 @@ export class Store {
 		texts.forEach((t) => parseCardFile(t).forEach((c) => c.id && taken.add(c.id)));
 		// ids are checked in path order, so every device gives the same ones
 		const seen: SeenIds = new Map();
+		const renamed: [string, string][] = [];
 		const byPath = [...files.keys()].sort((a, b) => ((files[a]?.path ?? '') < (files[b]?.path ?? '') ? -1 : 1));
 		for (const i of byPath) {
 			const file = files[i];
@@ -187,9 +188,14 @@ export class Store {
 				continue;
 			}
 			let written = text;
-			await this.app.vault.process(file, (now) => (written = ensureIds(now, taken, seen, file.path).text));
+			await this.app.vault.process(file, (now) => {
+				const fixed = ensureIds(now, taken, seen, file.path);
+				renamed.push(...fixed.renamed);
+				return (written = fixed.text);
+			});
 			texts[i] = written;
 		}
+		await this.copySchedules(renamed);
 		this.cards = [];
 		const empty: string[] = [];
 		for (const [i, file] of files.entries()) {
@@ -202,6 +208,23 @@ export class Store {
 			if (!cards.length && !file.path.includes('.backup-')) empty.push(file.path);
 		}
 		this.emptyFiles = empty;
+	}
+
+	/**
+	 * A card given a new id (it shared one with another card) takes a copy of the schedule of its old id, highlights
+	 * included: which of the two got the new id is a guess, so both keep the progress. A schedule already there stays.
+	 */
+	private async copySchedules(renamed: [string, string][]): Promise<void> {
+		let copied = 0;
+		for (const [from, to] of renamed)
+			for (const [key, entry] of Object.entries(this.state)) {
+				if (key !== from && !key.startsWith(`${from}-`)) continue;
+				const target = to + key.slice(from.length);
+				if (this.state[target]) continue;
+				this.setEntry(target, { ...entry });
+				copied++;
+			}
+		if (copied) await this.saveState();
 	}
 
 	/** sync conflict copies already reported in this run */

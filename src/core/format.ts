@@ -264,11 +264,12 @@ export type SeenIds = Map<string, { file: string; body: string }>;
  * Gives an id to every card without one, and a new one to a card whose id an earlier card already has (a block copied
  * with its id), so that each keeps a schedule of its own. Files are to be read in the same order on every device.
  * The same card in two files (a move halfway: written to the new deck first) keeps its id in both.
- * Returns the new text (or the same).
+ * Returns the new text (or the same) and the ids changed, `[old, new]`: the schedule of the old id is the caller's to copy.
  */
-export function ensureIds(text: string, taken: Set<string>, seen: SeenIds = new Map(), file = ''): { text: string; added: number } {
+export function ensureIds(text: string, taken: Set<string>, seen: SeenIds = new Map(), file = ''): { text: string; added: number; renamed: [string, string][] } {
 	const lines = text.split('\n');
 	let added = 0;
+	const renamed: [string, string][] = [];
 	for (const block of splitBlocks(text)) {
 		const card = parseBlock(block);
 		if (!card) continue;
@@ -283,6 +284,7 @@ export function ensureIds(text: string, taken: Set<string>, seen: SeenIds = new 
 			const fresh = contentId(card, taken);
 			seen.set(fresh, { file, body });
 			lines[at] = (lines[at] as string).replace(ID_RE, (m) => m.replace(`^${id}`, `^${fresh}`));
+			renamed.push([id, fresh]);
 			added++;
 			continue;
 		}
@@ -293,7 +295,7 @@ export function ensureIds(text: string, taken: Set<string>, seen: SeenIds = new 
 		lines[at] = `${(lines[at] as string).replace(/\s+$/, '')} ^${id}`;
 		added++;
 	}
-	return { text: added ? lines.join('\n') : text, added };
+	return { text: added ? lines.join('\n') : text, added, renamed };
 }
 
 /** Characters a vault file name cannot carry (they break sync on mobile). */
