@@ -195,7 +195,14 @@ export class Store {
 	async writeHistoryFile(path: string, text: string): Promise<void> {
 		const { vault } = this.app;
 		const day = this.dayOf(path) ?? '';
-		const ours = (t: string) => isGeneratedDay(t, day);
+		// Revisit always ends the file with a newline: one cut short by a crash is ours when its last, partial line
+		// begins a line of the new text, so a line someone added at the end is never taken for it
+		const ours = (t: string) => {
+			if (isGeneratedDay(t, day)) return true;
+			const cut = t.lastIndexOf('\n') + 1;
+			const tail = t.slice(cut);
+			return cut > 0 && tail !== '' && text.split('\n').some((l) => l.startsWith(tail)) && isGeneratedDay(t.slice(0, cut), day);
+		};
 		const kept = () => new Error(`${path} is not a history file Revisit wrote, so it is left as it is`);
 		const file = vault.getFileByPath(path);
 		if (file) {
