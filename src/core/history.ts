@@ -1,3 +1,4 @@
+import { daysBetween } from './day';
 import { clozes, hideCloze } from './format';
 import { Card, GRADES, RevlogEntry } from './types';
 
@@ -34,7 +35,9 @@ function againIn(e: RevlogEntry): string {
 	if (!(ms > 0)) return '';
 	const minutes = Math.max(1, Math.round(ms / 60_000));
 	const hours = Math.round(ms / 3_600_000);
-	const left = minutes < 60 ? plural(minutes, 'minute') : hours < 24 ? plural(hours, 'hour') : plural(Math.max(1, Math.round(ms / 86_400_000)), 'day');
+	// a day is counted on the calendar, as on the button: over a change of the clock it is 23 or 25 hours
+	const days = ms >= 20 * 3_600_000 ? daysBetween(new Date(e.t), new Date(e.due ?? '')) : 0;
+	const left = days >= 1 ? plural(days, 'day') : minutes < 60 ? plural(minutes, 'minute') : plural(hours, 'hour');
 	return ` · again in ${left}`;
 }
 

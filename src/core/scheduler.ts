@@ -79,7 +79,8 @@ export class Scheduler {
 			// days land on the same local hour N calendar days on; steps of minutes stay exact
 			const due = raw.state === State.Review ? fromLocalFrame(raw.due) : new Date(now.getTime() + raw.due.getTime() - at.getTime());
 			const next = { ...raw, due, last_review: now };
-			out[grade] = { card: next, label: formatInterval(next.due.getTime() - now.getTime()) };
+			// days are counted on the calendar, as everywhere else: a day over a change of the clock is 23 or 25 hours
+			out[grade] = { card: next, label: next.state === State.Review ? `${daysBetween(now, next.due)}d` : formatInterval(next.due.getTime() - now.getTime()) };
 		}
 		return out;
 	}

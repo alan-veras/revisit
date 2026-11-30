@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Card as FsrsCard } from 'ts-fsrs';
+import { renderDay, sessions } from '../src/core/history';
 import { dueLabel, freshCard, gradedAt, Scheduler, State } from '../src/core/scheduler';
 
 const scheduler = new Scheduler(0.9);
@@ -32,5 +33,26 @@ describe('the days on the button are calendar days, across a change of the clock
 			day.setDate(day.getDate() + days);
 			expect(next.due.toDateString()).toBe(day.toDateString());
 		}
+	});
+
+	it.each([
+		['in the morning', [2026, 2, 7, 10, 30]],
+		['late at night', [2026, 2, 7, 23, 30]],
+	] as [string, [number, number, number, number, number]][])('a one-day interval over the change, %s, says 1d on the button too', (_, [y, m, d, h, min]) => {
+		const now = new Date(y, m, d, h, min);
+		let oneDay = 0;
+		for (const stability of [0.1, 0.3, 0.6]) {
+			const p = scheduler.preview({ ...inReview(now), stability, scheduled_days: 1, last_review: new Date(now.getTime() - 86_400_000) }, now);
+			for (const g of [2, 3, 4] as const) {
+				const next = gradedAt(p[g].card, now);
+				if (next.state !== State.Review) continue;
+				expect(p[g].label).toBe(`${next.scheduled_days}d`);
+				expect(dueLabel(next, now)).toBe(p[g].label);
+				if (next.scheduled_days === 1) oneDay++;
+				const line = renderDay('2026-03-07', sessions([{ id: 'labc123', t: now.toISOString(), grade: g, seconds: 5, type: 'Question', new: false, extra: false, s: 's', due: next.due.toISOString() }]), []);
+				expect(line).toContain(`again in ${next.scheduled_days} day`);
+			}
+		}
+		expect(oneDay).toBeGreaterThan(0);
 	});
 });
