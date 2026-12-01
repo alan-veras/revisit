@@ -75,7 +75,13 @@ export class Scheduler {
 		const p = this.f.repeat({ ...card, due: toLocalFrame(card.due), ...(last ? { last_review: toLocalFrame(last) } : {}) }, at);
 		const out = {} as Record<Grade, { card: FsrsCard; label: string }>;
 		for (const { grade } of GRADES) {
-			const raw = p[grade].card;
+			let raw = p[grade].card;
+			// leaving the steps, ts-fsrs can give Easy the same day as Good: as in Anki, Easy is at least a day later
+			const good = p[3].card;
+			if (grade === 4 && raw.state === State.Review && good.state === State.Review && raw.scheduled_days <= good.scheduled_days) {
+				const days = good.scheduled_days + 1;
+				raw = { ...raw, scheduled_days: days, due: new Date(raw.due.getTime() + (days - raw.scheduled_days) * 86_400_000) };
+			}
 			// days land on the same local hour N calendar days on; steps of minutes stay exact
 			const due = raw.state === State.Review ? fromLocalFrame(raw.due) : new Date(now.getTime() + raw.due.getTime() - at.getTime());
 			const next = { ...raw, due, last_review: now };
