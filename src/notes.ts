@@ -4,6 +4,7 @@
  * Plain markdown, in the words of someone using Revisit.
  */
 export const RELEASE_NOTES: Record<string, string> = {
+	'1.7.1': `**Manage decks is on the ribbon**, next to Revisit.`,
 	'1.7.0': `**A shorter way into a review.** Revisit now opens on *How much time?*: pick 2, 5 or 10 minutes (or *Other…*), then *Which deck?*, and the session starts at once. *All decks* is first and already selected, so Enter, Enter is enough. A deck with subdecks shows *N subdecks ›* to pick one of them.
 
 **Nothing to do today?** A deck with no cards left says *All caught up.*, when the next card comes back, and offers *Review ahead* (or *More new cards*).

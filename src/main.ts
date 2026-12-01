@@ -51,6 +51,7 @@ export default class RevisitPlugin extends Plugin {
 		this.registerView(VIEW_TYPE_REVIEW, (leaf: WorkspaceLeaf) => new ReviewView(leaf, this));
 		this.addSettingTab(new RevisitSettingTab(this.app, this));
 		this.addRibbonIcon('revisit-icon', 'Revisit', () => void this.openReview());
+		this.addRibbonIcon('revisit-icon-decks', 'Manage decks', () => void this.openDecks());
 		this.statusEl = this.addStatusBarItem();
 		this.statusEl.addClass('mod-clickable');
 		this.statusEl.onclick = () => void this.openReview();

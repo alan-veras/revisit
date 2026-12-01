@@ -40,7 +40,7 @@ Revisit is not for you if you need Anki sync or inline card syntax. It is for yo
 ## Quick start
 
 1. Select a sentence in any note and run `New card` (command palette, right-click, or the Done screen). Type the question. Press `Ctrl+Enter`.
-2. Open Revisit from the ribbon icon, the status bar or the `Review` command. Choose how many minutes, then the deck (*All decks* is already selected: Enter, Enter starts).
+2. Open Revisit from the ribbon icon, the status bar or the `Review` command (a second ribbon icon opens *Manage decks*). Choose how many minutes, then the deck (*All decks* is already selected: Enter, Enter starts).
 3. Flip with Space, grade with 1 to 4. When the time is up, you are done.
 
 On a fresh install a short welcome shows the three steps, with *Create my first deck* and *Copy instructions*: a ready prompt with the card format, for an AI agent that can write files in your vault. After an update, *What's new* shows once on each device; the `Release notes` command opens it again.
