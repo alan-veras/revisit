@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildItems, buildQueue, burySiblings, extraQueue, faces, interleave, itemsFor, nextCardLabel } from '../src/core/queue';
+import { buildItems, buildQueue, burySiblings, countsLabel, extraQueue, faces, interleave, itemsFor, stateCounts, nextCardLabel } from '../src/core/queue';
 import { formatInterval, freshCard, fromStored, Scheduler, toStored } from '../src/core/scheduler';
 import { Card, CardState, RevlogEntry } from '../src/core/types';
 
@@ -185,5 +185,30 @@ describe('mixing topics', () => {
 		const t = performance.now();
 		expect(interleave(items)).toHaveLength(20_000);
 		expect(performance.now() - t).toBeLessThan(300);
+	});
+});
+
+describe('counts by state', () => {
+	const inState = (state: number): CardState => ({ st: 'active', fsrs: { ...reviewed(at(-30)).fsrs!, state } });
+	const count = (cards: Card[], state: Record<string, CardState> = {}, deck: string | null = null) => stateCounts(itemsFor(buildItems(cards, state), deck, 'R'));
+
+	it('an empty deck has nothing to say', () => {
+		expect(count([])).toEqual({ new: 0, learning: 0, review: 0 });
+		expect(countsLabel(count([]))).toBe('');
+	});
+	it('counts each highlight of a cloze as a card', () => {
+		expect(count([card('lclo001', { type: 'Cloze', front: '==a== ==b==' })])).toEqual({ new: 2, learning: 0, review: 0 });
+	});
+	it('counts Relearning as learning, an overdue review once, and no suspended card', () => {
+		const cards = ['l1', 'l2', 'l3', 'l4'].map((id) => card(id));
+		const c = count(cards, { l1: inState(1), l2: inState(3), l3: inState(2), l4: { ...inState(2), st: 'suspended' } });
+		expect(c).toEqual({ new: 0, learning: 2, review: 1 });
+		expect(countsLabel(c).replace(/\u00a0/g, ' ')).toBe('2 learning · 1 review');
+	});
+	it('adds subdecks to their parent, and every deck to All decks', () => {
+		const cards = [card('l1', { file: 'R/AWS.md' }), card('l2', { file: 'R/AWS/EC2.md' }), card('l3', { file: 'R/Bible.md' })];
+		expect(count(cards, {}, 'AWS').new).toBe(2);
+		expect(count(cards, {}, 'AWS/EC2').new).toBe(1);
+		expect(count(cards).new).toBe(3);
 	});
 });

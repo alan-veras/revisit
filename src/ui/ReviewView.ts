@@ -6,7 +6,7 @@ import { shiftClock, timeLeft } from '../core/pause';
 import { dayEnd } from '../core/day';
 import { dayOf, keepsSession } from '../core/history';
 import { freshCard, fromStored, gradedAt, isNew, State, toStored } from '../core/scheduler';
-import { buildItems, buildQueue, extraQueue, faces, itemsFor, learnAhead, nextCardLabel, QueueItem } from '../core/queue';
+import { buildItems, buildQueue, extraQueue, countsLabel, faces, itemsFor, learnAhead, nextCardLabel, QueueItem, stateCounts } from '../core/queue';
 import { clozes } from '../core/format';
 import { GRADES, Grade, Card, CardState } from '../core/types';
 import type RevisitPlugin from '../main';
@@ -219,6 +219,14 @@ export class ReviewView extends ItemView {
 		return [...store.cards.map((c) => c.file ?? ''), ...store.emptyFiles].map((f) => deckOf(f, this.base));
 	}
 
+	/** Under a deck's name: its cards and its subdecks', by state. */
+	private drawCounts(folder: HTMLElement, items: QueueItem[], path: string): void {
+		const label = countsLabel(stateCounts(itemsFor(items, path === ALL ? null : path, this.base)));
+		if (!label) return;
+		folder.addClass('has-counts');
+		folder.createSpan({ text: label, cls: 'revisit-sub revisit-counts' });
+	}
+
 	private todayQueue(deck: string | null = this.deck): QueueItem[] {
 		const { store, scheduler } = this.plugin;
 		return buildQueue(this.items(deck), { now: new Date(), log: store.log, retrievability: (c, n) => scheduler.retrievability(c, n) });
@@ -402,9 +410,11 @@ export class ReviewView extends ItemView {
 		}
 		const grid = col.createDiv({ cls: 'revisit-decks-grid' });
 		const tiles = [...(at ? [] : [{ path: ALL, name: 'All decks' }]), ...childDecks(paths, at)];
+		const items = this.items(null);
 		tiles.forEach((d, i) => {
 			const slot = grid.createDiv({ cls: 'revisit-slot' });
 			const f = slot.createEl('button', { text: d.name, cls: 'revisit-folder revisit-serif' });
+			this.drawCounts(f, items, d.path);
 			const subs = d.path === ALL ? 0 : childDecks(paths, d.path).length;
 			if (subs) {
 				f.addClass('has-subs');
@@ -1041,9 +1051,11 @@ export class ReviewView extends ItemView {
 
 	/** Folder buttons, coming in one after the other from `delay` ms on; null draws them still. */
 	private drawFolders(grid: HTMLElement, folders: { path: string; name: string }[], delay: number | null): void {
+		const items = this.items(null);
 		folders.forEach((d, i) => {
 			const slot = grid.createDiv({ cls: 'revisit-slot' });
 			const f = slot.createEl('button', { text: d.name, cls: 'revisit-folder revisit-serif' + (d.path === ALL ? ' is-all' : '') });
+			this.drawCounts(f, items, d.path);
 			// All decks is a view of everything, not a deck to manage
 			if (d.path !== ALL) {
 				const more = slot.createEl('button', { cls: 'revisit-deck-menu clickable-icon', attr: { 'aria-label': 'Deck actions' } });

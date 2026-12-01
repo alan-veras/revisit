@@ -72,6 +72,32 @@ export function itemsFor(items: QueueItem[], deck: string | null, base: string):
 	return deck === null ? items : items.filter((it) => inDeck(deckOf(it.card.file ?? '', base), deck));
 }
 
+export interface StateCounts {
+	new: number;
+	learning: number;
+	review: number;
+}
+
+/** Cards by FSRS state, not by what is due, so the numbers do not grow with a missed day. Suspended cards are left out. */
+export function stateCounts(items: QueueItem[]): StateCounts {
+	const out = { new: 0, learning: 0, review: 0 };
+	for (const it of items) {
+		if (it.suspended) continue;
+		if (isNew(it.fsrs)) out.new++;
+		else if (it.fsrs?.state === State.Review) out.review++;
+		else out.learning++;
+	}
+	return out;
+}
+
+/** `5 new · 3 learning · 21 review`, zero parts left out; '' for nothing. A line only breaks between parts. */
+export function countsLabel(c: StateCounts): string {
+	return (['new', 'learning', 'review'] as const)
+		.filter((k) => c[k])
+		.map((k) => `${c[k]}\u00a0${k}`)
+		.join('\u00a0· ');
+}
+
 /** What is asked and what answers it. */
 export function faces(item: QueueItem): { front: string; back: string } {
 	const { card, cloze } = item;

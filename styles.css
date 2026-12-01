@@ -160,6 +160,10 @@
 .revisit-pick .revisit-folder:focus { border-color: var(--interactive-accent); }
 .revisit-pick .revisit-folder.has-subs { align-items: flex-start; padding-top: 24px; }
 .revisit-folder .revisit-sub { position: absolute; left: 20px; bottom: 10px; font-family: var(--font-interface); font-size: var(--font-ui-small); font-weight: var(--font-normal); color: var(--text-muted); }
+/* cards by state, under the name; the subdecks line keeps the bottom */
+.revisit-decks-grid .revisit-folder.has-counts { flex-direction: column; align-items: flex-start; justify-content: center; }
+.revisit-decks-grid .revisit-folder.has-counts.has-subs { justify-content: flex-start; padding-top: 10px; }
+.revisit-folder .revisit-counts { position: static; margin: 2px -24px 0 0; line-height: 1.3; }
 .revisit button.revisit-pick-all { align-self: center; height: auto; min-height: 44px; padding: var(--size-4-2) var(--size-4-8); font-size: var(--rv-ui); }
 .revisit-decks .revisit-manage-title { margin-bottom: var(--size-4-2); }
 
