@@ -4,6 +4,9 @@
  * Plain markdown, in the words of someone using Revisit.
  */
 export const RELEASE_NOTES: Record<string, string> = {
+	'1.9.0': `**See what is in each deck.** Under its name, on *Which deck?* and *Manage decks*: how many cards are new, learning and in review, subdecks included. A missed day does not make them grow.
+
+**Decks on the Done screen** goes back to *Which deck?*, with the same time and the deck you just reviewed selected (a session started in *Manage decks* still goes back there).`,
 	'1.8.0': `**Revisit is now Time to Revisit.** Same plugin, same cards: only the name changed.`,
 	'1.7.1': `**Manage decks is on the ribbon**, next to Revisit. *Which deck?* now looks like *Manage decks*, and a deck with subdecks opens into them, with a *Review* button for all of it.`,
 	'1.7.0': `**A shorter way into a review.** Revisit now opens on *How much time?*: pick 2, 5 or 10 minutes (or *Other…*), then *Which deck?*, and the session starts at once. *All decks* is first and already selected, so Enter, Enter is enough. A deck with subdecks shows *N subdecks ›* to pick one of them.
