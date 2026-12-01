@@ -19,6 +19,8 @@ Este guia descreve como enviar o Revisit para a lista de plugins da comunidade d
 
 ## Como publicar uma nova versão
 
+Toda versão precisa das suas notas em `src/notes.ts` (`RELEASE_NOTES`, com a versão como chave, em markdown simples e nas palavras do usuário) antes do `npm version`: um teste falha quando a versão do `manifest.json` não tem notas. Elas vão dentro do build e aparecem uma vez por aparelho depois da atualização.
+
 1. Atualize a versão com `npm version minor` (ou `patch`/`major`, conforme o caso). Isso altera `package.json`, `manifest.json` e `versions.json`.
 2. Envie o commit e a tag: `git push` seguido de `git push --tags`.
 3. Aguarde o workflow de release ficar verde e confira se a release tem os três assets.
