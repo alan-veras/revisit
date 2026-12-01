@@ -53,4 +53,10 @@ Needs Obsidian 1.13.0 or later. Until it is in Community plugins, download `main
 
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=000000)](https://www.buymeacoffee.com/alanveras)
 
-0-BSD. See [LICENSE](LICENSE).
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it has an example issue and an example pull request.
+
+## License
+
+[PolyForm Shield 1.0.0](LICENSE). Use it, study it, change it and send pull requests, for personal or work use. What it does not allow is using the code to make or sell a product that competes with Time to Revisit, such as selling a copy of it. Versions up to 1.8.0 were released under 0-BSD.
