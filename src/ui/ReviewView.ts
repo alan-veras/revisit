@@ -387,31 +387,36 @@ export class ReviewView extends ItemView {
 		this.show('pick');
 	}
 
-	/** Which deck?: the whole level first, full width; a deck with subdecks opens them with its `›`, the rest of it picks it whole. */
+	/** Which deck?: a deck with subdecks opens into them, where Review takes all of it; any other starts at once. */
 	private drawPick(root: HTMLElement): void {
 		const paths = this.deckPaths();
 		if (this.pickAt) this.pickAt = nearestDeck(paths, this.pickAt);
 		const at = this.pickAt;
 		const col = root.createDiv({ cls: 'revisit-col revisit-flow revisit-decks revisit-pick' });
-		col.createEl('h2', { text: 'Which deck?', cls: 'revisit-serif revisit-manage-title' });
-		const grid = col.createDiv({ cls: 'revisit-decks-grid' });
-		const tiles = [{ path: at || ALL, name: at ? deckName(at) : 'All decks', whole: true }, ...childDecks(paths, at).map((d) => ({ ...d, whole: false }))];
+		col.createEl('h2', { text: at ? deckName(at) : 'Which deck?', cls: 'revisit-serif revisit-manage-title' });
 		let focus: HTMLElement | null = null;
+		if (at) {
+			const all = col.createEl('button', { text: 'Review', cls: 'revisit-pick-all mod-cta' });
+			all.onclick = () => this.pickDeck(at);
+			focus = all;
+		}
+		const grid = col.createDiv({ cls: 'revisit-decks-grid' });
+		const tiles = [...(at ? [] : [{ path: ALL, name: 'All decks' }]), ...childDecks(paths, at)];
 		tiles.forEach((d, i) => {
 			const slot = grid.createDiv({ cls: 'revisit-slot' });
 			const f = slot.createEl('button', { text: d.name, cls: 'revisit-folder revisit-serif' });
-			f.onclick = () => this.pickDeck(d.path);
-			if (d.path === this.picked || (!focus && i === 0)) focus = f;
-			const subs = d.whole ? 0 : childDecks(paths, d.path).length;
+			const subs = d.path === ALL ? 0 : childDecks(paths, d.path).length;
 			if (subs) {
 				f.addClass('has-subs');
-				const sub = slot.createEl('button', { text: `${subs} ${subs === 1 ? 'subdeck' : 'subdecks'} ›`, cls: 'revisit-sub' });
-				sub.onclick = () => {
-					this.pickAt = d.path;
-					this.picked = d.path;
-					this.show('pick');
-				};
+				f.createSpan({ text: `${subs} ${subs === 1 ? 'subdeck' : 'subdecks'} ›`, cls: 'revisit-sub' });
 			}
+			f.onclick = () => {
+				if (!subs) return this.pickDeck(d.path);
+				this.pickAt = d.path;
+				this.picked = d.path;
+				this.show('pick');
+			};
+			if (d.path === this.picked || (!focus && i === 0)) focus = f;
 			if (!still()) slot.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: Math.min(i, 20) * 40, easing: 'ease-out', fill: 'backwards' });
 		});
 		// touch screens have no Esc
@@ -973,7 +978,7 @@ export class ReviewView extends ItemView {
 		if (this.pausedAt) return this.resume();
 		if (this.flowing && !this.starting) {
 			// nothing focused: the selected time, the whole level, or what caught up offers
-			const on = this.focused() ?? this.contentEl.querySelector<HTMLElement>('.revisit-time button.mod-cta, .revisit-pick .revisit-folder, .revisit-caught button');
+			const on = this.focused() ?? this.contentEl.querySelector<HTMLElement>('.revisit-time button.mod-cta, .revisit-pick-all, .revisit-pick .revisit-folder, .revisit-caught button');
 			return on?.click();
 		}
 		if (this.mode !== 'decks' || this.starting) return;

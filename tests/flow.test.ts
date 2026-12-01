@@ -84,15 +84,16 @@ describe('Which deck?', () => {
 		expect(root.texts()).not.toContain('1 subdecks ›');
 	});
 
-	it('the › opens the subdecks, with the whole deck first; Esc goes back up, then to the time', () => {
+	it('a deck with subdecks opens them, Review takes all of it; Esc goes back up, then to the time', () => {
 		const v = view([card('la1', 'R/AWS/EC2.md'), card('la2', 'R/AWS/S3.md')]);
 		const root = new El();
 		v.drawPick(root);
-		root.find('2 subdecks ›')?.onclick?.();
+		root.find('AWS')?.onclick?.();
 		expect(v.pickAt).toBe('AWS');
 		const inside = new El();
 		v.drawPick(inside);
-		expect(inside.all().filter((e) => e.cls.includes('revisit-folder')).map((f) => f.text)).toEqual(['AWS', 'EC2', 'S3']);
+		expect(inside.all().filter((e) => e.cls.includes('revisit-folder')).map((f) => f.text)).toEqual(['EC2', 'S3']);
+		expect(inside.find('Review')?.focused).toBe(true);
 		v.mode = 'pick';
 		v.escape();
 		expect(v.pickAt).toBe('');

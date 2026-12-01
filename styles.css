@@ -159,9 +159,8 @@
 .revisit.is-time .revisit-help-btn { right: calc(var(--size-4-3) + 40px); }
 .revisit-pick .revisit-folder:focus { border-color: var(--interactive-accent); }
 .revisit-pick .revisit-folder.has-subs { align-items: flex-start; padding-top: 24px; }
-.revisit-slot button.revisit-sub { position: absolute; left: 8px; bottom: 6px; height: auto; min-height: 32px; padding: 4px 12px; font-size: var(--font-ui-small); color: var(--text-muted); background: none; border: 0; box-shadow: none; cursor: pointer; }
-.revisit-slot button.revisit-sub:hover { color: var(--text-normal); }
-.revisit.is-touch .revisit-slot button.revisit-sub { bottom: 2px; }
+.revisit-folder .revisit-sub { position: absolute; left: 20px; bottom: 10px; font-family: var(--font-interface); font-size: var(--font-ui-small); font-weight: var(--font-normal); color: var(--text-muted); }
+.revisit button.revisit-pick-all { align-self: center; height: auto; min-height: 44px; padding: var(--size-4-2) var(--size-4-8); font-size: var(--rv-ui); }
 .revisit-decks .revisit-manage-title { margin-bottom: var(--size-4-2); }
 
 /* release notes and welcome */
