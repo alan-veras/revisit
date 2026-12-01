@@ -16,6 +16,7 @@ vi.mock('obsidian', () => {
 		ItemView: Base,
 		Modal: Base,
 		SuggestModal: Base,
+		FuzzySuggestModal: Base,
 		PluginSettingTab: Base,
 		MarkdownRenderer: Base,
 		Menu: Base,

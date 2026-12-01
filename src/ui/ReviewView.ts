@@ -12,6 +12,7 @@ import { GRADES, Grade, Card, CardState } from '../core/types';
 import type RevisitPlugin from '../main';
 import { newSessionId } from '../store/data';
 import { DeckPicker } from './DeckPicker';
+import { AppearanceModal } from './AppearanceModal';
 import { CardGrid, GridCard } from './CardGrid';
 
 export const VIEW_TYPE_REVIEW = 'revisit-review';
@@ -395,6 +396,20 @@ export class ReviewView extends ItemView {
 		this.show('pick');
 	}
 
+	/** The colour or picture chosen for a deck, on its tile. */
+	private drawLook(folder: HTMLElement, path: string): void {
+		const look = path === ALL ? undefined : this.plugin.store.looks?.get(path);
+		if (!look) return;
+		if (look.color !== undefined) {
+			folder.addClass('has-color');
+			folder.setCssProps({ '--rv-color': look.color });
+		} else {
+			folder.addClass('has-image');
+			const url = this.app.vault.adapter.getResourcePath(look.image).replace(/["\\\n]/g, encodeURIComponent);
+			folder.setCssProps({ '--rv-cover': `url("${url}")` });
+		}
+	}
+
 	/** Which deck?: a deck with subdecks opens into them, where Review takes all of it; any other starts at once. */
 	private drawPick(root: HTMLElement): void {
 		const paths = this.deckPaths();
@@ -415,6 +430,7 @@ export class ReviewView extends ItemView {
 			const slot = grid.createDiv({ cls: 'revisit-slot' });
 			const f = slot.createEl('button', { text: d.name, cls: 'revisit-folder revisit-serif' });
 			this.drawCounts(f, items, d.path);
+			this.drawLook(f, d.path);
 			const subs = d.path === ALL ? 0 : childDecks(paths, d.path).length;
 			if (subs) {
 				f.addClass('has-subs');
@@ -1058,6 +1074,7 @@ export class ReviewView extends ItemView {
 			const slot = grid.createDiv({ cls: 'revisit-slot' });
 			const f = slot.createEl('button', { text: d.name, cls: 'revisit-folder revisit-serif' + (d.path === ALL ? ' is-all' : '') });
 			this.drawCounts(f, items, d.path);
+			this.drawLook(f, d.path);
 			// All decks is a view of everything, not a deck to manage
 			if (d.path !== ALL) {
 				const more = slot.createEl('button', { cls: 'revisit-deck-menu clickable-icon', attr: { 'aria-label': 'Deck actions' } });
@@ -1271,8 +1288,30 @@ export class ReviewView extends ItemView {
 		menu.addItem((i) => i.setTitle('New card').setIcon('plus').onClick(() => this.newCardIn(deck, origin)));
 		menu.addItem((i) => i.setTitle('Rename…').setIcon('pencil').onClick(() => this.renameDeck(deck)));
 		menu.addItem((i) => i.setTitle('Move to…').setIcon('folder-input').onClick(() => this.moveDeck(deck)));
+		menu.addItem((i) => i.setTitle('Appearance…').setIcon('palette').onClick(() => this.changeLook(deck)));
 		menu.addItem((i) => i.setTitle('Delete deck').setIcon('trash').onClick(() => this.askDeleteDeck(deck)));
 		menu.showAtMouseEvent(ev);
+	}
+
+	private changeLook(deck: string): void {
+		const { store } = this.plugin;
+		new AppearanceModal(
+			this.app,
+			deckName(deck),
+			store.looks.get(deck),
+			async (look) => {
+				await store.setLook(deck, look);
+				this.redrawDeck();
+			},
+			async (file) => store.addCover(file.name, file.type, await file.arrayBuffer()),
+		).open();
+	}
+
+	/** The looks changed outside this view (sync, a picture removed): the tiles are drawn again. */
+	looksChanged(): void {
+		if (this.starting) return;
+		if (this.mode === 'pick') this.show('pick');
+		else if (this.mode === 'decks' && !this.asking()) this.redrawDeck();
 	}
 
 	private changeDeck(change: Promise<void>): void {

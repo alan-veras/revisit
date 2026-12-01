@@ -5,6 +5,7 @@ vi.mock('obsidian', () => ({
 	ItemView: class {},
 	Modal: class {},
 	SuggestModal: class {},
+	FuzzySuggestModal: class {},
 	PluginSettingTab: class {},
 	Setting: class {},
 	Menu: class {},

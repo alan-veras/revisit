@@ -5,6 +5,7 @@ import type { Card } from './core/types';
 import { deckFor, sourceLink } from './core/format';
 import { Store } from './store/store';
 import { isConflictPath } from './store/data';
+import { IMAGE_EXTENSIONS, LOOKS_FILE } from './core/looks';
 import { historyFolder } from './core/history';
 import { HistoryResult, writeHistory } from './store/history';
 import { DEFAULT_SETTINGS, RevisitSettings, RevisitSettingTab } from './settings';
@@ -87,6 +88,17 @@ export default class RevisitPlugin extends Plugin {
 				if (this.store.isDevicePath(f.path)) this.reloadShared(f.path);
 				else if (f.extension === 'md') void this.store.loadCards().then(() => this.updateStatus());
 			};
+			// the looks written by another device, or a picture added, moved or removed
+			const looks = (f: TAbstractFile) => {
+				if (!(f instanceof TFile) || !(IMAGE_EXTENSIONS.includes(f.extension) || f.path === normalizePath(`${this.settings.folder}/${LOOKS_FILE}`))) return;
+				void this.store.loadLooks().then((redraw) => {
+					if (redraw) this.views().forEach((v) => v.looksChanged());
+				});
+			};
+			this.registerEvent(this.app.vault.on('modify', looks));
+			this.registerEvent(this.app.vault.on('create', looks));
+			this.registerEvent(this.app.vault.on('delete', looks));
+			this.registerEvent(this.app.vault.on('rename', looks));
 			this.registerEvent(this.app.vault.on('modify', changed));
 			this.registerEvent(this.app.vault.on('create', changed));
 
