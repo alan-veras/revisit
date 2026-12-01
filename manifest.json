@@ -1,7 +1,7 @@
 {
 	"id": "revisit",
 	"name": "Time to Revisit",
-	"version": "1.9.0",
+	"version": "1.9.1",
 	"minAppVersion": "1.13.0",
 	"description": "A few minutes a day to revisit what you learned.",
 	"author": "Alan Veras",
