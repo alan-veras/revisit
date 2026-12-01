@@ -6,7 +6,10 @@ You read, you highlight, you write notes, and a month later most of it is gone.
 Time to Revisit turns remembering into a small daily habit inside Obsidian:
 pick how much time you have, pick a deck, review. When the time is up, you are done.
 
-![A card being reviewed](docs/screenshots/3-answer.png)
+<p>
+  <img src="docs/screenshots/1-time.png" alt="How much time? with 2, 5 and 10 minutes" width="35%">
+  <img src="docs/screenshots/3-answer.png" alt="A card being reviewed, with the four grade buttons" width="62%">
+</p>
 
 ## The habit
 
