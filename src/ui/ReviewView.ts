@@ -394,7 +394,7 @@ export class ReviewView extends ItemView {
 		const at = this.pickAt;
 		const col = root.createDiv({ cls: 'revisit-col revisit-flow revisit-decks revisit-pick' });
 		col.createEl('h2', { text: at ? deckName(at) : 'Which deck?', cls: 'revisit-serif revisit-manage-title' });
-		let focus: HTMLElement | null = null;
+		let focus = null as HTMLElement | null;
 		if (at) {
 			const all = col.createEl('button', { text: 'Review', cls: 'revisit-pick-all mod-cta' });
 			all.onclick = () => this.pickDeck(at);
@@ -421,7 +421,7 @@ export class ReviewView extends ItemView {
 		});
 		// touch screens have no Esc
 		col.createEl('button', { text: backTo('Back'), cls: 'revisit-quiet' }).onclick = () => this.pickBack();
-		(focus as HTMLElement | null)?.focus();
+		focus?.focus();
 	}
 
 	/** Esc or ← Back on Which deck?: up one level, or back to the time. */
