@@ -59,4 +59,4 @@ Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) fi
 
 ## License
 
-[PolyForm Shield 1.0.0](LICENSE). Use it, study it, change it and send pull requests, for personal or work use. What it does not allow is using the code to make or sell a product that competes with Time to Revisit, such as selling a copy of it. Versions up to 1.8.0 were released under 0-BSD.
+[GPL-3.0](LICENSE). Use it, study it, change it and send pull requests. If you share a copy, changed or not, paid or free, you must share its source code under the same license. Versions up to 1.8.0 were released under 0-BSD.

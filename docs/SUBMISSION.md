@@ -34,7 +34,7 @@ Toda versão precisa das suas notas em `src/notes.ts` (`RELEASE_NOTES`, com a ve
 - [ ] `manifest.json` está no HEAD da branch `main`, com a versão final.
 - [ ] A tag da release é igual ao `version` do `manifest.json`.
 - [ ] A release contém `main.js`, `manifest.json` e `styles.css`.
-- [ ] `LICENSE` (PolyForm Shield 1.0.0) e `README.md` estão no repositório e o README está em inglês, voltado ao usuário final.
+- [ ] `LICENSE` (GPL-3.0) e `README.md` estão no repositório e o README está em inglês, voltado ao usuário final.
 - [ ] A descrição no `manifest.json` é curta e clara.
 - [ ] Testado em um vault vazio: instalação, seleção de texto, "Add to review" e "Review".
 - [ ] Testado no celular (o `manifest.json` deve refletir o resultado: `isDesktopOnly` só é `true` se o plugin realmente não funcionar no celular).
