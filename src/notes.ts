@@ -4,6 +4,7 @@
  * Plain markdown, in the words of someone using Revisit.
  */
 export const RELEASE_NOTES: Record<string, string> = {
+	'1.9.1': `**Time to Revisit is now under the GPL-3.0 license.** Nothing changes in how it works. Want to help? See CONTRIBUTING.md in the repository.`,
 	'1.9.0': `**See what is in each deck.** Under its name, on *Which deck?* and *Manage decks*: how many cards are new, learning and in review, subdecks included. A missed day does not make them grow.
 
 **Decks on the Done screen** goes back to *Which deck?*, with the same time and the deck you just reviewed selected (a session started in *Manage decks* still goes back there).`,
