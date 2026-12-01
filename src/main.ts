@@ -10,6 +10,13 @@ import { HistoryResult, writeHistory } from './store/history';
 import { DEFAULT_SETTINGS, RevisitSettings, RevisitSettingTab } from './settings';
 import { CreateModal, Draft } from './ui/CreateModal';
 import { ReviewView, VIEW_TYPE_REVIEW } from './ui/ReviewView';
+import { registerIcons } from './ui/icons';
+import { ReleaseNotesModal, WelcomeModal } from './ui/IntroModals';
+import { agentInstructions, RELEASE_NOTES } from './notes';
+import { introFor } from './core/intro';
+
+/** the version whose notes or welcome this device has seen */
+const SEEN_KEY = 'revisit-seen-version';
 
 export default class RevisitPlugin extends Plugin {
 	settings: RevisitSettings = { ...DEFAULT_SETTINGS };
@@ -40,17 +47,20 @@ export default class RevisitPlugin extends Plugin {
 			() => historyFolder(this.settings.historyFolder, DEFAULT_SETTINGS.historyFolder),
 		);
 
+		registerIcons();
 		this.registerView(VIEW_TYPE_REVIEW, (leaf: WorkspaceLeaf) => new ReviewView(leaf, this));
 		this.addSettingTab(new RevisitSettingTab(this.app, this));
-		this.addRibbonIcon('layers', 'Revisit', () => void this.openReview());
+		this.addRibbonIcon('revisit-icon', 'Revisit', () => void this.openReview());
 		this.statusEl = this.addStatusBarItem();
 		this.statusEl.addClass('mod-clickable');
 		this.statusEl.onclick = () => void this.openReview();
 		this.watchClock();
 
-		this.addCommand({ id: 'review', name: 'Review', callback: () => void this.openReview() });
+		this.addCommand({ id: 'review', name: 'Review', icon: 'revisit-icon-review', callback: () => void this.openReview() });
 		this.addCommand({ id: 'new-card', name: 'New card', callback: () => void this.createFromEditor() });
-		this.addCommand({ id: 'decks', name: 'Decks', callback: () => void this.openDecks() });
+		// the id stays `decks`, so hotkeys set before the rename keep working
+		this.addCommand({ id: 'decks', name: 'Manage decks', icon: 'revisit-icon-decks', callback: () => void this.openDecks() });
+		this.addCommand({ id: 'release-notes', name: 'Release notes', callback: () => this.showNotes() });
 		this.addCommand({
 			id: 'rebuild-history',
 			name: 'Rebuild history',
@@ -66,8 +76,10 @@ export default class RevisitPlugin extends Plugin {
 				menu.addItem((i) => i.setTitle(title).setIcon('layers').onClick(() => void this.createFromEditor()));
 			}),
 		);
+		// read before anything is saved: no data.json yet is a sign of a fresh install
+		const hadData = Object.keys(this.rawData).length > 0;
 		this.app.workspace.onLayoutReady(() => {
-			void this.refresh();
+			void this.refresh().then(() => this.intro(hadData));
 			// a card file edited by hand is read again
 			const changed = (f: unknown) => {
 				if (!(f instanceof TFile) || !f.path.startsWith(normalizePath(this.settings.folder) + '/') || isConflictPath(f.path)) return;
@@ -90,6 +102,32 @@ export default class RevisitPlugin extends Plugin {
 			this.registerEvent(this.app.vault.on('rename', moved));
 			this.registerEvent(this.app.vault.on('delete', (f) => moved(f)));
 		});
+	}
+
+	/** Once per version on this device: the welcome on a fresh install, the release notes after an update. Never over a session. */
+	private intro(hadData: boolean): void {
+		if (this.views().some((v) => v.reviewing)) return;
+		const seen: unknown = this.app.loadLocalStorage(SEEN_KEY);
+		const hasCards = this.store.cards.length > 0 || this.store.emptyFiles.length > 0;
+		const what = introFor({ version: this.manifest.version, seen: typeof seen === 'string' ? seen : null, hadData, hasCards, hasNotes: !!RELEASE_NOTES[this.manifest.version] });
+		if (what === 'none') return;
+		this.app.saveLocalStorage(SEEN_KEY, this.manifest.version);
+		if (what === 'welcome') new WelcomeModal(this.app, agentInstructions(normalizePath(this.settings.folder)), () => void this.newDeck()).open();
+		else this.showNotes();
+	}
+
+	private showNotes(): void {
+		const { version } = this.manifest;
+		const notes = RELEASE_NOTES[version];
+		if (notes) new ReleaseNotesModal(this.app, version, notes).open();
+		else new Notice(`Revisit: no release notes for ${version}.`);
+	}
+
+	/** Manage decks, asking the name of a new deck. */
+	private async newDeck(): Promise<void> {
+		await this.openDecks();
+		const view = this.app.workspace.getLeavesOfType(VIEW_TYPE_REVIEW)[0]?.view;
+		if (view instanceof ReviewView) view.newDeck();
 	}
 
 	private views(): ReviewView[] {

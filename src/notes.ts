@@ -1,0 +1,47 @@
+/**
+ * What changed, shown once after an update. The one source of the release notes:
+ * every version in manifest.json needs an entry here before it is released (a test checks it).
+ * Plain markdown, in the words of someone using Revisit.
+ */
+export const RELEASE_NOTES: Record<string, string> = {
+	'1.7.0': `**A shorter way into a review.** Revisit now opens on *How much time?*: pick 2, 5 or 10 minutes (or *Other…*), then *Which deck?*, and the session starts at once. *All decks* is first and already selected, so Enter, Enter is enough. A deck with subdecks shows *N subdecks ›* to pick one of them.
+
+**Nothing to do today?** A deck with no cards left says *All caught up.*, when the next card comes back, and offers *Review ahead* (or *More new cards*).
+
+**Manage decks.** Everything you had on the Decks screen is still there: the card grid, menus, *New deck*, *Start* inside a deck. Open it from the folder icon in the corner, or the command, now called *Manage decks* (your hotkey still works).
+
+**New icons** for Revisit, *Review* and *Manage decks*.
+
+**Removed:** *~N min to clear*. You pick the time first now, before the deck.
+
+**Also in 1.6:** cloze schedules stay with their highlights when you edit them; card ids are the same on every device; a learning step is asked a little early rather than ending a session with time left; the study day turns at 04:00; Easy always comes back at least a day after Good; pictures show on card fronts in the deck grid; and a touch screen can undo the grade that ended a session.`,
+	'1.6.3': `**Easy comes back at least a day after Good**, and pictures now show on card fronts in the deck grid.`,
+};
+
+/** A ready prompt for an AI agent that can write files in the vault: the card format exactly as Revisit reads it. */
+export function agentInstructions(folder: string): string {
+	return `Write flashcards for Revisit, an Obsidian plugin, as markdown files in my vault.
+
+Where: in the folder \`${folder}/\`. Each file is a deck: \`${folder}/Biology.md\` is the deck Biology, and \`${folder}/Biology/Cells.md\` is its subdeck Cells. Add to an existing deck file or create a new one. Do not use the folder \`${folder}/devices/\` or the history folder.
+
+Format: cards separated by a line with only \`---\`. Each card has labelled fields at the start of a line:
+
+Front: What does the mitochondrion make?
+Back: ATP, the cell's energy currency.
+Type: Question
+Source: [[Cell biology]]
+
+---
+
+Front: The powerhouse of the cell is the ==mitochondrion==.
+Back: It makes ATP.
+Type: Cloze
+
+Rules:
+- Front and Back are required. A field can span several lines; it runs until the next label.
+- Type is Question or Cloze. In a Cloze card, each ==highlight== in the Front becomes its own card.
+- Source is optional: a [[link]] to the note the card came from.
+- Do not write ids (\`^l…\` at the end of a card): Revisit adds them.
+- Never edit or create state.json, state.backup.json, review-log.jsonl or anything under devices/: that is the review schedule and history.
+- Do not change the notes the cards come from.`;
+}

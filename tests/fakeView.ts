@@ -24,6 +24,16 @@ export class El {
 	createSpan(o?: { text?: string; cls?: string }): El {
 		return this.add(new El('span', o));
 	}
+	focused = false;
+	addClass(c: string): void {
+		this.cls += ' ' + c;
+	}
+	focus(): void {
+		this.focused = true;
+	}
+	querySelector(): null {
+		return null;
+	}
 	setText(t: string): void {
 		this.text = t;
 	}

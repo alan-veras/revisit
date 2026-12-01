@@ -145,3 +145,28 @@
 @container (max-width: 640px) { .revisit-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 359px) { .revisit-cards { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .revisit-decks-grid .revisit-folder { transition: none; } }
+
+/* the review flow: How much time? › Which deck? › All caught up. */
+.revisit-col.revisit-flow { max-width: min(720px, 100%); }
+.revisit-col.revisit-pick { max-width: min(640px, 100%); }
+.revisit-flow h2, .revisit-manage-title { margin: 0; text-align: center; font-size: clamp(28px, 4.2cqi, 56px); font-weight: var(--font-normal); }
+.revisit-time-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--size-4-3); }
+.revisit-time-grid button { height: auto; min-height: 72px; padding: 0.7em 0.5em; font-size: var(--rv-ui); }
+.revisit button.revisit-quiet { align-self: center; height: auto; min-height: 44px; padding: var(--size-4-2) var(--size-4-3); font-size: calc(var(--rv-ui) * 0.85); color: var(--text-muted); background: none; border: 0; box-shadow: none; cursor: pointer; }
+.revisit button.revisit-quiet:hover { color: var(--text-normal); }
+.revisit button.revisit-quiet.mod-cta { color: var(--text-accent); }
+.revisit-flow button:focus, .revisit-caught button:focus, .revisit-decks button.revisit-quiet:focus { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
+.revisit-manage-btn { position: absolute; top: var(--size-4-3); right: var(--size-4-3); color: var(--text-muted); --icon-size: 20px; }
+.revisit.is-time .revisit-help-btn { right: calc(var(--size-4-3) + 40px); }
+.revisit-pick .revisit-decks-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 14px; }
+.revisit-pick .revisit-slot.is-all { grid-column: 1 / -1; }
+.revisit-pick .revisit-folder:focus { border-color: var(--interactive-accent); }
+.revisit-pick .revisit-folder.has-subs { align-items: flex-start; padding-top: 24px; }
+.revisit-slot button.revisit-sub { position: absolute; left: 8px; bottom: 6px; height: auto; min-height: 32px; padding: 4px 12px; font-size: var(--font-ui-small); color: var(--text-muted); background: none; border: 0; box-shadow: none; cursor: pointer; }
+.revisit-slot button.revisit-sub:hover { color: var(--text-normal); }
+.revisit.is-touch .revisit-slot button.revisit-sub { bottom: 2px; }
+.revisit-decks .revisit-manage-title { margin-bottom: var(--size-4-2); }
+
+/* release notes and welcome */
+.revisit-intro { max-width: min(560px, 100%); }
+.revisit-intro-body > :first-child { margin-top: 0; }

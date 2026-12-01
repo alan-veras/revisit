@@ -1,7 +1,7 @@
 import { ItemView, MarkdownRenderer, Menu, Modal, Modifier, normalizePath, Notice, Platform, Scope, setIcon, WorkspaceLeaf } from 'obsidian';
 import { browseOrder } from '../core/browse';
 import { childDecks, crumbs, deckName, deckOf, groupDecks, inDeck, nearestDeck, parentDeck, subdeckName } from '../core/decks';
-import { estimateMinutes, parseMinutes } from '../core/estimate';
+import { parseMinutes } from '../core/minutes';
 import { shiftClock, timeLeft } from '../core/pause';
 import { dayEnd } from '../core/day';
 import { dayOf, keepsSession } from '../core/history';
@@ -19,11 +19,14 @@ export const VIEW_TYPE_REVIEW = 'revisit-review';
 const ALL = '*';
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-type Mode = 'review' | 'decks' | 'done';
+/** time, pick and caught are the review flow; decks is Manage decks */
+type Mode = 'time' | 'pick' | 'caught' | 'review' | 'decks' | 'done';
 
 // the wording is the design (lowercase, with the key letter), so it is joined here instead of written as one literal
 const NEW_HINT = ['new', 'D discards'].join(' · ');
 const ARMED_HINT = ['press', 'D again to delete this card'].join(' ');
+// a back arrow before a name: the sentence-case rule would lowercase the name
+const backTo = (name: string) => ['←', name].join(' ');
 const TIMES = [2, 5, 10];
 /** the length picked last, preselected the next time; kept per device */
 const LAST_KEY = 'revisit-last-time';
@@ -38,11 +41,11 @@ const FLIP_TEXT = Platform.isMobile ? 'Tap to flip' : ['Space', 'or click to fli
 const NAV = '.revisit-folder, .revisit-card, button.revisit-deck-go, button.revisit-new';
 
 const KEYS: [string, string][] = [
-	['1 2 3 4 5', '2, 5, 10 min, custom, time to clear (after Start)'],
+	['1 2 3 4', '2, 5, 10 min, other time'],
 	['Space', 'Flip the card'],
 	['1 2 3 4', 'Again, Hard, Good, Easy'],
 	['P', 'Pause or resume'],
-	['Esc', 'Back: leave the session, close the times, go up a deck'],
+	['Esc', 'Back: leave the session, go back a screen, go up a deck'],
 	['E', 'Edit the card'],
 	['O', 'Open the source note'],
 	['D D', 'Delete the card'],
@@ -61,11 +64,17 @@ interface Undo {
 	day: string;
 }
 
-/** One view, three moments: Decks (home: pick what, then how long), Review, Done. */
+/** One view: How much time? then Which deck? (or Manage decks), Review, Done. */
 export class ReviewView extends ItemView {
-	private mode: Mode = 'decks';
-	/** the Decks screen the session was started from; leaving it goes back there */
+	private mode: Mode = 'time';
+	/** the session was started from the review flow (Which deck?) or from Manage decks */
+	private from: 'flow' | 'manage' = 'flow';
+	/** the Manage decks screen the session was started from; leaving it goes back there */
 	private origin = '';
+	/** the level of Which deck? ('' the top, or a deck whose subdecks are shown) */
+	private pickAt = '';
+	/** the deck picked last on Which deck? (ALL for every deck): it has the focus when the screen comes back */
+	private picked = ALL;
 	/** the folder opened on the Decks screen: a deck path (`AWS/EC2`), ALL, or '' for the folders */
 	private openDeck = '';
 	/** the deck being reviewed (deck path, with its subdecks); null reviews every deck */
@@ -129,7 +138,7 @@ export class ReviewView extends ItemView {
 				fn();
 				return false;
 			});
-		['1', '2', '3', '4', '5'].forEach((k) => on(k, () => this.digit(Number(k))));
+		['1', '2', '3', '4'].forEach((k) => on(k, () => this.digit(Number(k))));
 		on(' ', () => this.flip());
 		on('p', () => this.togglePause());
 		on('e', () => this.editCard());
@@ -142,7 +151,7 @@ export class ReviewView extends ItemView {
 		// outside the folders the arrows keep their own job (scrolling a long answer)
 		for (const dir of ['Left', 'Right', 'Up', 'Down'] as const)
 			scope.register([], `Arrow${dir}`, (evt) => {
-				if (this.mode !== 'decks' || typing(evt.target as Node | null)) return true;
+				if ((this.mode !== 'decks' && !this.flowing) || typing(evt.target as Node | null)) return true;
 				this.move(dir);
 				return false;
 			});
@@ -159,7 +168,7 @@ export class ReviewView extends ItemView {
 		return 'Revisit';
 	}
 	getIcon(): string {
-		return 'layers';
+		return 'revisit-icon';
 	}
 
 	async onOpen(): Promise<void> {
@@ -184,7 +193,14 @@ export class ReviewView extends ItemView {
 		this.deck = null;
 		this.openDeck = '';
 		this.queue = [];
-		this.show('decks');
+		this.pickAt = '';
+		this.picked = ALL;
+		// no cards and no decks at all: Manage decks says how to begin
+		this.show(this.isEmpty() ? 'decks' : 'time');
+	}
+
+	private isEmpty(): boolean {
+		return !this.plugin.store.cards.length && !this.deckPaths().length;
 	}
 
 	private get base(): string {
@@ -224,13 +240,17 @@ export class ReviewView extends ItemView {
 		root.addClass('revisit');
 		root.toggleClass('is-touch', Platform.isMobile);
 		this.bar = null;
+		root.toggleClass('is-time', mode === 'time');
 		if (mode === 'review') this.drawCard(root);
 		else if (mode === 'decks') this.drawDecks(root);
+		else if (mode === 'time') this.drawTime(root);
+		else if (mode === 'pick') this.drawPick(root);
+		else if (mode === 'caught') this.drawCaught(root);
 		else this.drawDone(root);
 		// the last card graded: drawCard already moved on to Done, which drew itself
 		if (this.mode !== mode) return;
 		if (mode === 'review' && Platform.isMobile) this.drawMenu(root);
-		else if (!Platform.isMobile && (mode === 'review' || (mode === 'decks' && !this.openDeck))) this.drawHelp(root);
+		else if (!Platform.isMobile && (mode === 'review' || mode === 'time' || (mode === 'decks' && !this.openDeck))) this.drawHelp(root);
 		this.plugin.updateStatus();
 	}
 
@@ -244,8 +264,7 @@ export class ReviewView extends ItemView {
 	private askTime(): void {
 		const head = this.contentEl.querySelector<HTMLElement>('.revisit-deck-head');
 		if (!head || this.asking() || !this.deckQueue().length) return;
-		const saved: unknown = this.app.loadLocalStorage(LAST_KEY);
-		this.minutes = parseMinutes(String(saved)) ?? (TIMES[0] as number);
+		this.minutes = this.lastTime();
 		const box = createDiv({ cls: 'revisit-ask' });
 		head.after(box);
 		box.createDiv({ text: 'How much time?', cls: 'revisit-muted' });
@@ -259,18 +278,13 @@ export class ReviewView extends ItemView {
 		this.contentEl.querySelector<HTMLElement>('button.revisit-deck-go')?.focus();
 	}
 
-	/** Under the three lengths, quieter: a length of your own, and the time the deck's cards of today ask for. */
+	/** Under the three lengths, quieter: a length of your own. */
 	private drawExtraTimes(col: HTMLElement): void {
 		const row = col.createDiv({ cls: 'revisit-times-extra' });
 		const last = this.lastCustom();
 		const custom = row.createEl('button', { text: last === null ? 'Custom' : `Custom · ${last} min`, cls: 'revisit-custom-btn' + (TIMES.includes(this.minutes) ? '' : ' mod-cta') });
 		if (!Platform.isMobile) custom.createSpan({ text: '4', cls: 'revisit-key' });
-		custom.onclick = () => this.editCustom(custom);
-		const clear = this.clearMinutes();
-		if (clear === null) return;
-		const b = row.createEl('button', { text: `~${clear} min to clear`, cls: 'revisit-clear-btn' });
-		if (!Platform.isMobile) b.createSpan({ text: '5', cls: 'revisit-key' });
-		b.onclick = () => this.pickTime(clear);
+		custom.onclick = () => this.editCustom(custom, (m) => this.pickTime(m), () => (this.closeAsk(), this.askTime()));
 	}
 
 	private lastCustom(): number | null {
@@ -278,13 +292,8 @@ export class ReviewView extends ItemView {
 		return typeof saved === 'number' || typeof saved === 'string' ? parseMinutes(String(saved)) : null;
 	}
 
-	/** Minutes to go through today's cards of the opened deck; null when there are none. */
-	private clearMinutes(): number | null {
-		return estimateMinutes(this.todayQueue(this.openedDeck()).length, this.plugin.store.log);
-	}
-
-	/** The Custom button turns into a minutes field: Enter or OK picks, Esc gives the button back. */
-	private editCustom(button: HTMLElement): void {
+	/** The Custom (or Other…) button turns into a minutes field: Enter or OK picks, Esc gives the button back. */
+	private editCustom(button: HTMLElement, pick: (minutes: number) => void, cancel: () => void): void {
 		const box = createDiv({ cls: 'revisit-custom' });
 		const input = box.createEl('input', { type: 'number', attr: { inputmode: 'numeric', min: '1', max: '180', 'aria-label': 'Minutes' } });
 		input.value = String(this.lastCustom() ?? CUSTOM_DEFAULT);
@@ -294,17 +303,14 @@ export class ReviewView extends ItemView {
 			const minutes = parseMinutes(input.value);
 			if (minutes === null) return input.focus();
 			this.app.saveLocalStorage(CUSTOM_KEY, minutes);
-			this.pickTime(minutes);
+			pick(minutes);
 		};
 		ok.onclick = confirm;
 		input.onkeydown = (e) => {
 			if (e.key !== 'Enter' && e.key !== 'Escape') return;
 			e.preventDefault();
 			if (e.key === 'Enter') confirm();
-			else {
-				this.closeAsk();
-				this.askTime();
-			}
+			else cancel();
 		};
 		button.replaceWith(box);
 		input.focus();
@@ -322,12 +328,18 @@ export class ReviewView extends ItemView {
 		return queue.length ? queue : this.aheadQueue(deck);
 	}
 
+	/** The length picked last (2, 5, 10 or the last custom one), preselected the next time. */
+	private lastTime(): number {
+		const saved: unknown = this.app.loadLocalStorage(LAST_KEY);
+		return parseMinutes(String(saved)) ?? (TIMES[0] as number);
+	}
+
 	/** The time is picked: the session of the opened deck starts. */
 	private pickTime(minutes: number): void {
 		const queue = this.deckQueue();
 		if (!queue.length) return;
-		// the time to clear changes every day: only a length that has its own button is remembered
-		if (TIMES.includes(minutes) || minutes === this.lastCustom()) this.app.saveLocalStorage(LAST_KEY, minutes);
+		this.app.saveLocalStorage(LAST_KEY, minutes);
+		this.from = 'manage';
 		this.origin = this.openDeck;
 		this.deck = this.openedDeck();
 		this.queue = queue;
@@ -342,6 +354,109 @@ export class ReviewView extends ItemView {
 			if (!Platform.isMobile) b.createSpan({ text: String(i + 1), cls: 'revisit-key' });
 			b.onclick = () => pick(m);
 		});
+	}
+
+	// ---- The review flow: How much time? › Which deck? ----
+
+	/** First screen: the three lengths and Other…, the one picked last selected, so Enter goes on. Manage decks in the corner. */
+	private drawTime(root: HTMLElement): void {
+		const manage = root.createEl('button', { cls: 'revisit-manage-btn clickable-icon', attr: { 'aria-label': 'Manage decks' } });
+		setIcon(manage, 'revisit-icon-decks');
+		manage.onclick = () => this.showDecks();
+		const col = root.createDiv({ cls: 'revisit-col revisit-flow revisit-time' });
+		col.createEl('h2', { text: 'How much time?', cls: 'revisit-serif' });
+		this.minutes = this.lastTime();
+		const grid = col.createDiv({ cls: 'revisit-time-grid' });
+		TIMES.forEach((m, i) => {
+			const b = grid.createEl('button', { text: `${m} min`, cls: m === this.minutes ? 'mod-cta' : '' });
+			if (!Platform.isMobile) b.createSpan({ text: String(i + 1), cls: 'revisit-key' });
+			b.onclick = () => this.chooseTime(m);
+		});
+		const other = col.createEl('button', { text: 'Other…', cls: 'revisit-quiet revisit-other' + (TIMES.includes(this.minutes) ? '' : ' mod-cta') });
+		if (!Platform.isMobile) other.createSpan({ text: '4', cls: 'revisit-key' });
+		other.onclick = () => this.editCustom(other, (m) => this.chooseTime(m), () => this.show('time'));
+		col.querySelector<HTMLElement>('button.mod-cta')?.focus();
+	}
+
+	/** A length on the first screen: kept for next time, then Which deck? */
+	private chooseTime(minutes: number): void {
+		this.app.saveLocalStorage(LAST_KEY, minutes);
+		this.minutes = minutes;
+		this.pickAt = '';
+		this.picked = ALL;
+		this.show('pick');
+	}
+
+	/** Which deck?: the whole level first, full width; a deck with subdecks opens them with its `›`, the rest of it picks it whole. */
+	private drawPick(root: HTMLElement): void {
+		const paths = this.deckPaths();
+		if (this.pickAt) this.pickAt = nearestDeck(paths, this.pickAt);
+		const at = this.pickAt;
+		const col = root.createDiv({ cls: 'revisit-col revisit-flow revisit-pick' });
+		col.createEl('h2', { text: 'Which deck?', cls: 'revisit-serif' });
+		const grid = col.createDiv({ cls: 'revisit-decks-grid' });
+		const tiles = [{ path: at || ALL, name: at ? deckName(at) : 'All decks', whole: true }, ...childDecks(paths, at).map((d) => ({ ...d, whole: false }))];
+		let focus: HTMLElement | null = null;
+		tiles.forEach((d, i) => {
+			const slot = grid.createDiv({ cls: 'revisit-slot' + (d.whole ? ' is-all' : '') });
+			const f = slot.createEl('button', { text: d.name, cls: 'revisit-folder revisit-serif' });
+			f.onclick = () => this.pickDeck(d.path);
+			if (d.path === this.picked || (!focus && i === 0)) focus = f;
+			const subs = d.whole ? 0 : childDecks(paths, d.path).length;
+			if (subs) {
+				f.addClass('has-subs');
+				const sub = slot.createEl('button', { text: `${subs} ${subs === 1 ? 'subdeck' : 'subdecks'} ›`, cls: 'revisit-sub' });
+				sub.onclick = () => {
+					this.pickAt = d.path;
+					this.picked = d.path;
+					this.show('pick');
+				};
+			}
+			if (!still()) slot.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: Math.min(i, 20) * 40, easing: 'ease-out', fill: 'backwards' });
+		});
+		// touch screens have no Esc
+		col.createEl('button', { text: backTo('Back'), cls: 'revisit-quiet' }).onclick = () => this.pickBack();
+		(focus as HTMLElement | null)?.focus();
+	}
+
+	/** Esc or ← Back on Which deck?: up one level, or back to the time. */
+	private pickBack(): void {
+		if (!this.pickAt) return this.show('time');
+		this.picked = this.pickAt;
+		this.pickAt = parentDeck(this.pickAt);
+		this.show('pick');
+	}
+
+	/** A deck picked (ALL for every one): its session starts at once, or it says it is caught up. */
+	private pickDeck(path: string): void {
+		this.picked = path;
+		this.deck = path === ALL ? null : path;
+		const queue = this.todayQueue();
+		if (!queue.length) return this.show('caught');
+		this.from = 'flow';
+		this.queue = queue;
+		this.startSession(this.minutes);
+	}
+
+	/** The picked deck has nothing for today: when the next card comes, and the cards ahead of their day if any. */
+	private drawCaught(root: HTMLElement): void {
+		const now = new Date();
+		const col = root.createDiv({ cls: 'revisit-col revisit-center revisit-caught' });
+		col.createEl('h2', { text: 'All caught up.', cls: 'revisit-serif' });
+		const next = nextCardLabel(this.items(), now);
+		if (next) col.createDiv({ text: next + '.', cls: 'revisit-muted' });
+		const ahead = this.aheadQueue();
+		if (ahead.length) {
+			// what ahead holds first: new cards past the daily cap, said so, or reviews ahead of their day
+			const go = col.createEl('button', { text: ahead.some((it) => isNew(it.fsrs)) ? 'More new cards' : 'Review ahead' });
+			go.onclick = () => {
+				this.from = 'flow';
+				this.queue = this.aheadQueue();
+				this.startSession(this.minutes);
+			};
+			go.focus();
+		}
+		col.createEl('button', { text: backTo('Decks'), cls: 'revisit-quiet' }).onclick = () => this.show('pick');
 	}
 
 	private keepGoing(minutes: number): void {
@@ -485,6 +600,10 @@ export class ReviewView extends ItemView {
 	}
 
 	private backToOrigin(): void {
+		if (this.from === 'flow') {
+			this.deck = null;
+			return this.show('pick');
+		}
 		this.deck = null;
 		this.openDeck = this.origin;
 		this.quiet = true;
@@ -567,9 +686,14 @@ export class ReviewView extends ItemView {
 		return el && this.contentEl.contains(el) && el.matches(this.nav()) ? el : null;
 	}
 
-	/** With the times open, the arrows stay among them. */
+	/** With the times open, the arrows stay among them; the review flow moves among its buttons. */
 	private nav(): string {
+		if (this.flowing) return '.revisit-flow button, .revisit-caught button';
 		return this.asking() ? '.revisit-ask button' : NAV;
+	}
+
+	private get flowing(): boolean {
+		return this.mode === 'time' || this.mode === 'pick' || this.mode === 'caught';
 	}
 
 	/** Left and Right go in reading order; Up and Down to the closest one of the next row. */
@@ -595,8 +719,9 @@ export class ReviewView extends ItemView {
 	}
 
 	private flip(): void {
-		const on = this.mode === 'decks' ? this.focused() : null;
+		const on = this.mode === 'decks' || this.flowing ? this.focused() : null;
 		if (on) return on.click();
+		if (this.flowing) return;
 		// an opened folder turns its cards; on the folders, Space opens All decks
 		if (this.mode === 'decks') return this.openDeck ? this.toggleAnswers() : this.enter();
 		if (this.mode !== 'review' || this.busy || this.pausedAt) return;
@@ -605,10 +730,11 @@ export class ReviewView extends ItemView {
 	}
 
 	private digit(n: number): void {
-		if (this.mode === 'decks' && this.asking()) {
-			if (n <= 3) return this.pickTime(TIMES[n - 1] as number);
-			// the button, or the field it already turned into; `5` is the time to clear
-			const el = this.contentEl.querySelector<HTMLElement>(n === 4 ? '.revisit-custom-btn, .revisit-custom input' : '.revisit-clear-btn');
+		const asking = this.mode === 'decks' && this.asking();
+		if (this.mode === 'time' || asking) {
+			if (n <= 3) return asking ? this.pickTime(TIMES[n - 1] as number) : this.chooseTime(TIMES[n - 1] as number);
+			// the button, or the field it already turned into
+			const el = this.contentEl.querySelector<HTMLElement>('.revisit-other, .revisit-custom-btn, .revisit-custom input');
 			el?.focus();
 			el?.click();
 		}
@@ -725,6 +851,7 @@ export class ReviewView extends ItemView {
 	cardsMoved(): void {
 		this.syncQueue();
 		if (this.deck !== null) this.deck = nearestDeck(this.deckPaths(), this.deck) || null;
+		if (this.mode === 'pick' && !this.starting) return this.show('pick');
 		if (this.mode !== 'decks' || this.starting) return;
 		this.quiet = true;
 		this.show('decks');
@@ -828,6 +955,13 @@ export class ReviewView extends ItemView {
 		if (!this.starting) this.show('decks');
 	}
 
+	/** Manage decks, with the name of a new deck asked (Create my first deck on the welcome). */
+	newDeck(): void {
+		if (this.mode === 'review') return;
+		this.showDecks();
+		this.askDeck('');
+	}
+
 	private openFolder(deck: string, from: HTMLElement | null = null): void {
 		this.openFrom = from?.getBoundingClientRect() ?? null;
 		this.openDeck = deck;
@@ -837,6 +971,11 @@ export class ReviewView extends ItemView {
 	/** Enter: resume when paused, All decks on the folders, the times in an opened folder. */
 	private enter(): void {
 		if (this.pausedAt) return this.resume();
+		if (this.flowing && !this.starting) {
+			// nothing focused: the selected time, the whole level, or what caught up offers
+			const on = this.focused() ?? this.contentEl.querySelector<HTMLElement>('.revisit-time button.mod-cta, .revisit-pick .revisit-folder, .revisit-caught button');
+			return on?.click();
+		}
 		if (this.mode !== 'decks' || this.starting) return;
 		const on = this.focused();
 		if (on) return on.click();
@@ -847,9 +986,13 @@ export class ReviewView extends ItemView {
 	private escape(): void {
 		if (this.mode === 'review') return this.endSession();
 		if (this.mode === 'done') return this.backToOrigin();
+		if (this.mode === 'pick') return this.pickBack();
+		if (this.mode === 'caught') return this.show('pick');
+		if (this.mode !== 'decks') return;
 		if (this.asking()) return this.closeAsk();
-		// the folders are home: nothing above them
 		if (this.openDeck) this.goUp();
+		// above Manage decks is the review flow
+		else if (!this.isEmpty()) this.show('time');
 	}
 
 	/** One level up from the opened folder. */
@@ -872,12 +1015,15 @@ export class ReviewView extends ItemView {
 		const col = root.createDiv({ cls: 'revisit-col revisit-decks' });
 		const paths = this.deckPaths();
 		const empty = !this.plugin.store.cards.length && !paths.length;
+		col.createEl('h2', { text: 'Manage decks', cls: 'revisit-serif revisit-manage-title' });
 		if (empty) col.createDiv({ text: 'No cards yet. Add a deck, or select text in a note and run New card.', cls: 'revisit-muted' });
 		const grid = col.createDiv({ cls: 'revisit-decks-grid' });
 		if (!empty) this.drawFolders(grid, [{ path: ALL, name: 'All decks' }, ...childDecks(paths, '')], quiet ? null : 0);
 		// outside the grid, which holds decks only
 		const add = col.createEl('button', { text: 'New deck', cls: 'revisit-new' });
 		add.onclick = () => this.askDeck('');
+		// with no cards yet the review flow has nothing to offer
+		if (!empty) col.createEl('button', { text: backTo('Review'), cls: 'revisit-quiet' }).onclick = () => this.show('time');
 	}
 
 	/** Folder buttons, coming in one after the other from `delay` ms on; null draws them still. */

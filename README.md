@@ -1,6 +1,6 @@
 # Revisit
 
-Flashcards that become a habit: pick a deck, pick your time, review.
+Flashcards that become a habit: pick your time, pick a deck, review.
 
 Revisit is a spaced repetition plugin for Obsidian built around one small daily session. It is for people who want to remember what they read and write in their vault, and who have tried flashcards before and watched the pile of due cards grow until they stopped. There is no deck to set up, no pile of due cards to stare at and no syntax to learn.
 
@@ -8,9 +8,9 @@ Revisit is a spaced repetition plugin for Obsidian built around one small daily 
 
 ## Why Revisit
 
-**1. One question, then you are in.** Open a deck, press *Start* and answer *How much time?* (2, 5 or 10 minutes, keys 1 to 3; or a length of your own, or the time the deck's cards of today ask for). The session ends by itself when the time is up. Small, fixed sessions are easy to repeat every day, and repeating is what matters: in a study of 96 people doing a daily behaviour, habit strength rose with repetition, and missing a single day did not significantly hurt it ([Lally et al., 2010](https://doi.org/10.1002/ejsp.674)). The same study found the time to form a habit varied a lot, from 18 to 254 days, so the point is to make the daily step cheap, not to promise a number.
+**1. Two taps, then you are in.** Revisit opens on *How much time?* (2, 5 or 10 minutes, keys 1 to 3, or a length of your own), then *Which deck?*, and the session starts. The session ends by itself when the time is up. Small, fixed sessions are easy to repeat every day, and repeating is what matters: in a study of 96 people doing a daily behaviour, habit strength rose with repetition, and missing a single day did not significantly hurt it ([Lally et al., 2010](https://doi.org/10.1002/ejsp.674)). The same study found the time to form a habit varied a lot, from 18 to 254 days, so the point is to make the daily step cheap, not to promise a number.
 
-**2. No debt.** There is no overdue counter on the screens you review from. *~N min to clear* shows today's cards as time, not as a pile to count. After a missed day you see the cards that are due, for the time you chose, and the rest simply waits. When the time is up, *Keep going?* offers 2, 5 or 10 more minutes. It is your choice, never a demand.
+**2. No debt.** There is no overdue counter on the screens you review from: you choose a time, not a pile to count. After a missed day you see the cards that are due, for the time you chose, and the rest simply waits. When the time is up, *Keep going?* offers 2, 5 or 10 more minutes. It is your choice, never a demand.
 
 **3. Cards take seconds to make.** Select text, run `New card`, type the question, press `Ctrl+Enter`. A short selection with an empty front becomes a cloze on its own. There is no deck to choose: cards are grouped by the top-level folder of the note. Folders inside the cards folder make subdecks.
 
@@ -40,15 +40,17 @@ Revisit is not for you if you need Anki sync or inline card syntax. It is for yo
 ## Quick start
 
 1. Select a sentence in any note and run `New card` (command palette, right-click, or the Done screen). Type the question. Press `Ctrl+Enter`.
-2. Open Revisit from the ribbon icon, the status bar or the `Review` command. Choose how many minutes.
+2. Open Revisit from the ribbon icon, the status bar or the `Review` command. Choose how many minutes, then the deck (*All decks* is already selected: Enter, Enter starts).
 3. Flip with Space, grade with 1 to 4. When the time is up, you are done.
+
+On a fresh install a short welcome shows the three steps, with *Create my first deck* and *Copy instructions*: a ready prompt with the card format, for an AI agent that can write files in your vault. After an update, *What's new* shows once on each device; the `Release notes` command opens it again.
 
 ## How it works
 
-1. **Decks.** Revisit opens on your decks, as folders. *All decks* holds everything mixed; any other folder shows its subdecks as folders and, below them, its own cards in a grid, each with its question, how it is going and when it comes back (today's first, new ones last). Click or tap a card to flip it and read the answer and its source; click again to flip it back. The `⋯` of a card edits it, moves it to another deck (its schedule goes with it), opens its source note or deletes it. *Show answers* (or Space) flips them all. Looking is not reviewing: nothing is graded or saved. ← and Esc go up one level, and from the second level on a small `Decks › AWS` trail jumps to any level above. The `+` in an opened deck adds a *New card* there or a *New subdeck*. *New deck*, below the folders, asks for a name, creates the empty deck and opens it; add its first card with *New card* when you want. A deck with no cards stays as a folder, so you can lay out your decks before filling them. The `⋯` of a folder adds a card, renames or moves the deck (progress is kept) or deletes it, to the trash.
-2. **Start.** *Start* (or *Review ahead*) takes that deck and everything under it, and asks *How much time?*: 2, 5 or 10 min (keys 1 to 3), *Custom* (key 4, 1 to 180 minutes) or *~N min to clear* (key 5), estimated from your own review log. The time you picked last is already selected, so Enter, Enter starts.
-3. **Review.** One card at a time. Space or a click flips it, and flips it back. Grade with Again, Hard, Good or Easy (keys 1 to 4); each button shows its colour and the next interval. The session ends by itself when the time is up. To pause, press P (on a computer, a faint ⏸ also shows when the pointer is near the time line; on a phone, *Pause* is in the `⋯` menu): the card is hidden and the time stops until you press P or Enter, or tap. Esc leaves the session and goes back to the deck it started from, as does *End session* on the paused screen.
-4. **Done.** A calm screen: *Done. N cards.* or *All caught up.*, and when the next card comes back. If cards from today were left, *Keep going?* offers 2, 5 or 10 more minutes. If not, *Ahead of schedule?* offers new cards past the daily limit, then cards before their day. `New card` and `Decks` links sit here too, and Esc goes back to the deck you came from. A card waiting on a learning step of minutes may be asked up to 20 minutes early when nothing else is left and the session still has time.
+1. **How much time?** Revisit opens here: 2, 5 or 10 min (keys 1 to 3) or *Other…* (key 4, 1 to 180 minutes). The time you picked last is already selected. Then **Which deck?**: your decks as folders, *All decks* first and selected. A deck with subdecks shows *N subdecks ›*: the `›` shows them, the rest of the folder takes the whole deck. Picking a deck starts the session at once, with that deck and everything under it. If it has nothing for today, *All caught up.* says when the next card comes back and offers *Review ahead* (or *More new cards*, past the daily limit); *← Decks* goes back.
+2. **Manage decks.** The folder icon in the corner of *How much time?*, or the `Manage decks` command, opens your decks as folders. *All decks* holds everything mixed; any other folder shows its subdecks as folders and, below them, its own cards in a grid, each with its question, how it is going and when it comes back (today's first, new ones last). Click or tap a card to flip it and read the answer and its source; click again to flip it back. The `⋯` of a card edits it, moves it to another deck (its schedule goes with it), opens its source note or deletes it. *Show answers* (or Space) flips them all. Looking is not reviewing: nothing is graded or saved. ← and Esc go up one level, and from the second level on a small `Decks › AWS` trail jumps to any level above. The `+` in an opened deck adds a *New card* there or a *New subdeck*. *New deck*, below the folders, asks for a name, creates the empty deck and opens it; add its first card with *New card* when you want. A deck with no cards stays as a folder, so you can lay out your decks before filling them. The `⋯` of a folder adds a card, renames or moves the deck (progress is kept) or deletes it, to the trash. Inside an opened deck, *Start* (or *Review ahead*) asks the time there: 2, 5 or 10 min or *Custom*. *← Review* (or Esc on the folders) goes back to *How much time?*. With no cards at all, Revisit opens here, on *New deck*.
+3. **Review.** One card at a time. Space or a click flips it, and flips it back. Grade with Again, Hard, Good or Easy (keys 1 to 4); each button shows its colour and the next interval. The session ends by itself when the time is up. To pause, press P (on a computer, a faint ⏸ also shows when the pointer is near the time line; on a phone, *Pause* is in the `⋯` menu): the card is hidden and the time stops until you press P or Enter, or tap. Esc leaves the session and goes back to where it started (*Which deck?*, or the deck in *Manage decks*), as does *End session* on the paused screen.
+4. **Done.** A calm screen: *Done. N cards.* or *All caught up.*, and when the next card comes back. If cards from today were left, *Keep going?* offers 2, 5 or 10 more minutes. If not, *Ahead of schedule?* offers new cards past the daily limit, then cards before their day. `New card` and `Decks` links sit here too, and Esc goes back to where the session started. A card waiting on a learning step of minutes may be asked up to 20 minutes early when nothing else is left and the session still has time.
 
 ## Creating cards
 
@@ -64,14 +66,14 @@ There is no deck to pick. Cards are grouped by the top-level folder of the note 
 
 | Key | Action |
 |---|---|
-| 1, 2, 3 | Choose 2, 5 or 10 minutes (after Start, and Keep going) |
-| 4 | Custom time; Enter confirms |
-| 5 | Time to clear the deck's cards of today |
+| 1, 2, 3 | Choose 2, 5 or 10 minutes (How much time?, Start in a deck, Keep going) |
+| 4 | Other or Custom time; Enter confirms |
+| Enter | How much time?: take the selected time. Which deck?: take the selected deck |
 | Space | Flip the card, and flip it back; in an opened deck, show or hide all answers |
 | 1, 2, 3, 4 | Again, Hard, Good, Easy |
 | P | Pause the review; P or Enter resumes |
-| Esc | Back: leave the session, close the times, go up one deck |
-| Arrows | On Decks, move between folders, cards, Start and the times; Enter or Space picks |
+| Esc | Back: leave the session, Which deck? to the time (or up a level), All caught up to Which deck?, close the times, go up one deck, Manage decks to Review |
+| Arrows | On Which deck? and Manage decks, move between folders, cards, Start and the times; Enter or Space picks |
 | E | Edit the card |
 | O | Open the source note |
 | D D | Delete the card (press twice) |
@@ -79,7 +81,7 @@ There is no deck to pick. Cards are grouped by the top-level folder of the note 
 | ? | List every key |
 | Ctrl/Cmd+Enter | Save a new card |
 | Esc | Cancel a new card |
-| Enter | On Decks: open All decks, or ask the time in an opened deck |
+| Enter | On Manage decks: open All decks, or ask the time in an opened deck |
 
 ## Card format
 
@@ -122,6 +124,10 @@ With *Daily note path* set, the daily note of that day, if it exists, gets one l
 - **History folder.** Inside the cards folder. Default `History`.
 - **Daily note path.** The date format of your daily notes, without `.md`, as in [moment](https://momentjs.com/docs/#/displaying/format/): `YYYY-MM-DD`, or `Journal/YYYY/[Daily]/YYYY-MM-DD`. Empty (the default) leaves daily notes alone.
 - **Daily heading.** The section of the daily note that holds the line. Default `Revisit`.
+
+## Releasing
+
+Every version needs its notes in `src/notes.ts` (`RELEASE_NOTES`, keyed by version, plain markdown in the user's words) before `npm version`: a test fails when the version in `manifest.json` has none. They are bundled in the build and shown once per device after the update.
 
 ## Install
 
