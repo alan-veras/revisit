@@ -1,5 +1,6 @@
 import { App, normalizePath, Notice, TAbstractFile, TFile, Vault } from 'obsidian';
 import { inDeck } from '../core/decks';
+import { COVERS_DIR, coverName, Look, Looks, LOOKS_FILE, looksOf, moveEntries, parseEntries, removeEntries, serializeEntries, setEntry } from '../core/looks';
 import { remapClozes } from '../core/queue';
 import { DAY_RE, isGeneratedDay, isHistoryDay } from '../core/history';
 import { appendCard, deckPath, ensureIds, newId, parseCardFile, removeCard, replaceCard, SeenIds, serializeCard } from '../core/format';
@@ -15,6 +16,10 @@ export class Store {
 	emptyFiles: string[] = [];
 	state: Record<string, CardState> = {};
 	log: RevlogEntry[] = [];
+	/** the backgrounds of the deck tiles; a picture that is not there is left out */
+	looks: Looks = new Map();
+	/** writes of the looks run one at a time */
+	private lookWrite: Promise<unknown> = Promise.resolve();
 	/** only what THIS device wrote: the file it saves; the merged `state` is never written back */
 	private own: Record<string, CardState> = {};
 	private lastSaved: string | null = null;
@@ -212,6 +217,67 @@ export class Store {
 			if (!cards.length && !file.path.includes('.backup-')) empty.push(file.path);
 		}
 		this.emptyFiles = empty;
+		await this.loadLooks();
+	}
+
+	/** Reads the looks again; true when what the tiles show changed. A file that cannot be read shows none. */
+	async loadLooks(): Promise<boolean> {
+		const before = JSON.stringify([...this.looks]);
+		let looks: Looks = new Map();
+		try {
+			const { adapter } = this.app.vault;
+			if (await adapter.exists(this.path(LOOKS_FILE))) {
+				looks = looksOf(parseEntries(await adapter.read(this.path(LOOKS_FILE))));
+				for (const [deck, look] of looks) if (look.image !== undefined && !(await adapter.exists(look.image))) looks.delete(deck);
+			}
+		} catch {
+			looks = new Map();
+		}
+		this.looks = looks;
+		return JSON.stringify([...looks]) !== before;
+	}
+
+	/** Changes decks.json from what it holds now (another device may have written it); written only when it changes. */
+	private changeLooks(change: (entries: Map<string, unknown>) => Map<string, unknown>): Promise<void> {
+		const run = this.lookWrite.then(async () => {
+			const { adapter } = this.app.vault;
+			const path = this.path(LOOKS_FILE);
+			// unreadable: this throws, and the file is left as it is
+			const entries = (await adapter.exists(path)) ? parseEntries(await adapter.read(path)) : new Map<string, unknown>();
+			const next = serializeEntries(change(entries));
+			if (next === serializeEntries(entries)) return;
+			await this.ensureFolder(path);
+			await adapter.write(path, next);
+		});
+		this.lookWrite = run.catch(() => undefined);
+		return run;
+	}
+
+	async setLook(deck: string, look: Look | null): Promise<void> {
+		await this.changeLooks((e) => setEntry(e, deck, look));
+		await this.loadLooks();
+	}
+
+	/** A picture of this device copied into the cards folder, under a name not taken; gives its vault path. */
+	async addCover(name: string, mime: string, data: ArrayBuffer): Promise<string> {
+		const { adapter } = this.app.vault;
+		const dir = this.path(COVERS_DIR);
+		await this.ensureFolder(dir);
+		// a hidden folder is not indexed by the vault: the adapter makes it
+		if (!(await adapter.exists(dir))) await adapter.mkdir(dir);
+		const taken = (await adapter.list(dir)).files.map((f) => f.slice(f.lastIndexOf('/') + 1));
+		const path = `${dir}/${coverName(name, mime, taken)}`;
+		await adapter.writeBinary(path, data);
+		return path;
+	}
+
+	/** The looks follow a deck renamed or deleted; failing here never undoes that. */
+	private async followDeck(change: (entries: Map<string, unknown>) => Map<string, unknown>): Promise<void> {
+		try {
+			await this.changeLooks(change);
+		} catch (e) {
+			new Notice(`Time to Revisit: could not update ${LOOKS_FILE} (${e instanceof Error ? e.message : String(e)}).`);
+		}
 	}
 
 	/**
@@ -363,12 +429,14 @@ export class Store {
 		const parts = this.deckParts(from);
 		await this.ensureFolder(this.path(`${to}.md`));
 		for (const f of parts) await this.app.fileManager.renameFile(f, this.path(f instanceof TFile ? `${to}.md` : to));
+		await this.followDeck((e) => moveEntries(e, from, to));
 		await this.loadCards();
 	}
 
 	/** To the trash, as Obsidian is set to do it. The schedule stays, so a restored deck keeps its progress. */
 	async deleteDeck(deck: string): Promise<void> {
 		for (const f of this.deckParts(deck)) await this.app.fileManager.trashFile(f);
+		await this.followDeck((e) => removeEntries(e, deck));
 		await this.loadCards();
 	}
 
