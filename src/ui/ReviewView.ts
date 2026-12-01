@@ -165,7 +165,7 @@ export class ReviewView extends ItemView {
 		return VIEW_TYPE_REVIEW;
 	}
 	getDisplayText(): string {
-		return 'Revisit';
+		return 'Time to Revisit';
 	}
 	getIcon(): string {
 		return 'revisit-icon';
@@ -778,7 +778,7 @@ export class ReviewView extends ItemView {
 		try {
 			await save;
 		} catch (e) {
-			new Notice(`Revisit: could not save the grade (${e instanceof Error ? e.message : String(e)}).`);
+			new Notice(`Time to Revisit: could not save the grade (${e instanceof Error ? e.message : String(e)}).`);
 		} finally {
 			this.busy = false;
 		}
@@ -812,7 +812,7 @@ export class ReviewView extends ItemView {
 		try {
 			await save;
 		} catch (e) {
-			new Notice(`Revisit: could not undo (${e instanceof Error ? e.message : String(e)}).`);
+			new Notice(`Time to Revisit: could not undo (${e instanceof Error ? e.message : String(e)}).`);
 		} finally {
 			this.busy = false;
 		}
@@ -886,7 +886,7 @@ export class ReviewView extends ItemView {
 		try {
 			await this.plugin.store.deleteCard(item.card);
 		} catch (e) {
-			new Notice(`Revisit: could not delete the card (${e instanceof Error ? e.message : String(e)}).`);
+			new Notice(`Time to Revisit: could not delete the card (${e instanceof Error ? e.message : String(e)}).`);
 			// the next D asks again
 			this.discardArmed = false;
 			this.hint?.setText(isNew(item.fsrs) ? NEW_HINT : '');
@@ -1160,10 +1160,10 @@ export class ReviewView extends ItemView {
 		const own = deckOf(card.file ?? '', this.base);
 		const reserved = (d: string) => this.plugin.store.isReservedDeck(d);
 		new DeckPicker(this.app, this.allDecks().filter((d) => d !== own), (deck) => {
-			if (this.plugin.store.isReservedDeck(deck)) return void new Notice('Revisit: that name is reserved.');
+			if (this.plugin.store.isReservedDeck(deck)) return void new Notice('Time to Revisit: that name is reserved.');
 			void this.plugin.store.moveCard(card, deck).then(
 				() => this.redrawDeck(),
-				(e: unknown) => new Notice(`Revisit: could not move the card (${e instanceof Error ? e.message : String(e)}).`),
+				(e: unknown) => new Notice(`Time to Revisit: could not move the card (${e instanceof Error ? e.message : String(e)}).`),
 			);
 		}, '', reserved).open();
 	}
@@ -1173,7 +1173,7 @@ export class ReviewView extends ItemView {
 		try {
 			await this.plugin.store.deleteCard(card);
 		} catch (e) {
-			new Notice(`Revisit: could not delete the card (${e instanceof Error ? e.message : String(e)}).`);
+			new Notice(`Time to Revisit: could not delete the card (${e instanceof Error ? e.message : String(e)}).`);
 			return;
 		}
 		// the card is gone: grades of the last session can no longer be undone safely
@@ -1228,7 +1228,7 @@ export class ReviewView extends ItemView {
 	/** A new deck under `parent` ('' is the top): naming it creates it, empty, and opens it. Cancelling leaves nothing behind. */
 	private askDeck(parent: string): void {
 		this.askName(parent ? `New subdeck in ${deckName(parent)}` : 'New deck', '', 'Create', (name) => {
-			if (this.plugin.store.isReservedDeck(parent ? `${parent}/${name}` : name)) return void new Notice('Revisit: that name is reserved.');
+			if (this.plugin.store.isReservedDeck(parent ? `${parent}/${name}` : name)) return void new Notice('Time to Revisit: that name is reserved.');
 			// a name already taken, whatever its case, means that deck
 			const known = childDecks(this.deckPaths(), parent);
 			const same = known.find((d) => d.name.toLowerCase() === name.toLowerCase());
@@ -1236,7 +1236,7 @@ export class ReviewView extends ItemView {
 			const deck = parent ? `${parent}/${name}` : name;
 			void this.plugin.store.createDeck(deck).then(
 				() => this.openFolder(deck),
-				(e: unknown) => new Notice(`Revisit: could not create the deck (${e instanceof Error ? e.message : String(e)}).`),
+				(e: unknown) => new Notice(`Time to Revisit: could not create the deck (${e instanceof Error ? e.message : String(e)}).`),
 			);
 		});
 	}
@@ -1260,7 +1260,7 @@ export class ReviewView extends ItemView {
 				this.undo = [];
 				this.redrawDeck();
 			},
-			(e: unknown) => new Notice(`Revisit: ${e instanceof Error ? e.message : String(e)}`),
+			(e: unknown) => new Notice(`Time to Revisit: ${e instanceof Error ? e.message : String(e)}`),
 		);
 	}
 
@@ -1268,7 +1268,7 @@ export class ReviewView extends ItemView {
 	private relocateDeck(from: string, to: string): void {
 		const lower = deckName(to).toLowerCase();
 		const taken = childDecks(this.deckPaths(), parentDeck(to)).some((d) => d.path !== from && d.name.toLowerCase() === lower);
-		if (taken) return void new Notice('Revisit: a deck with that name already exists there.');
+		if (taken) return void new Notice('Time to Revisit: a deck with that name already exists there.');
 		this.changeDeck(this.plugin.store.renameDeck(from, to));
 	}
 

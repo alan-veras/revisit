@@ -4,6 +4,7 @@
  * Plain markdown, in the words of someone using Revisit.
  */
 export const RELEASE_NOTES: Record<string, string> = {
+	'1.8.0': `**Revisit is now Time to Revisit.** Same plugin, same cards: only the name changed.`,
 	'1.7.1': `**Manage decks is on the ribbon**, next to Revisit. *Which deck?* now looks like *Manage decks*, and a deck with subdecks opens into them, with a *Review* button for all of it.`,
 	'1.7.0': `**A shorter way into a review.** Revisit now opens on *How much time?*: pick 2, 5 or 10 minutes (or *Other…*), then *Which deck?*, and the session starts at once. *All decks* is first and already selected, so Enter, Enter is enough. A deck with subdecks shows *N subdecks ›* to pick one of them.
 
@@ -19,9 +20,9 @@ export const RELEASE_NOTES: Record<string, string> = {
 	'1.6.3': `**Easy comes back at least a day after Good**, and pictures now show on card fronts in the deck grid.`,
 };
 
-/** A ready prompt for an AI agent that can write files in the vault: the card format exactly as Revisit reads it. */
+/** A ready prompt for an AI agent that can write files in the vault: the card format exactly as Time to Revisit reads it. */
 export function agentInstructions(folder: string): string {
-	return `Write flashcards for Revisit, an Obsidian plugin, as markdown files in my vault.
+	return `Write flashcards for Time to Revisit, an Obsidian plugin, as markdown files in my vault.
 
 Where: in the folder \`${folder}/\`. Each file is a deck: \`${folder}/Biology.md\` is the deck Biology, and \`${folder}/Biology/Cells.md\` is its subdeck Cells. Add to an existing deck file or create a new one. Do not use the folder \`${folder}/devices/\` or the history folder.
 
@@ -42,7 +43,7 @@ Rules:
 - Front and Back are required. A field can span several lines; it runs until the next label.
 - Type is Question or Cloze. In a Cloze card, each ==highlight== in the Front becomes its own card.
 - Source is optional: a [[link]] to the note the card came from.
-- Do not write ids (\`^l…\` at the end of a card): Revisit adds them.
+- Do not write ids (\`^l…\` at the end of a card): Time to Revisit adds them.
 - Never edit or create state.json, state.backup.json, review-log.jsonl or anything under devices/: that is the review schedule and history.
 - Do not change the notes the cards come from.`;
 }

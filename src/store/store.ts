@@ -82,7 +82,7 @@ export class Store {
 			try {
 				if (await adapter.exists(path)) return parseStateText(await adapter.read(path));
 			} catch (e) {
-				new Notice(`Revisit: ${path} is unreadable (${e instanceof Error ? e.message : String(e)}); trying the backup.`);
+				new Notice(`Time to Revisit: ${path} is unreadable (${e instanceof Error ? e.message : String(e)}); trying the backup.`);
 			}
 		}
 		return {};
@@ -92,7 +92,7 @@ export class Store {
 		const path = dir ? `${this.base}/${dir}/review-log.jsonl` : this.path('review-log.jsonl');
 		if (!(await this.app.vault.adapter.exists(path))) return [];
 		const parsed = parseLogLines(await this.app.vault.adapter.read(path));
-		if (parsed.bad && !quiet) new Notice(`Revisit: ${parsed.bad} unreadable line(s) ignored in ${path}.`);
+		if (parsed.bad && !quiet) new Notice(`Time to Revisit: ${parsed.bad} unreadable line(s) ignored in ${path}.`);
 		// the folder tells the devices apart when old lines are grouped into sessions
 		return parsed.entries.map((e) => ({ ...e, dev: dir }));
 	}
@@ -239,7 +239,7 @@ export class Store {
 		for (const f of files) {
 			if (this.reported.has(f.path)) continue;
 			this.reported.add(f.path);
-			if (parseCardFile(await this.app.vault.cachedRead(f)).length) new Notice(`Revisit: ${f.path} is a sync conflict copy with cards, which are not read. Move what is missing into its deck, then delete it.`);
+			if (parseCardFile(await this.app.vault.cachedRead(f)).length) new Notice(`Time to Revisit: ${f.path} is a sync conflict copy with cards, which are not read. Move what is missing into its deck, then delete it.`);
 		}
 	}
 
@@ -255,7 +255,7 @@ export class Store {
 			const tail = t.slice(cut);
 			return cut > 0 && tail !== '' && text.split('\n').some((l) => l.startsWith(tail)) && isGeneratedDay(t.slice(0, cut), day);
 		};
-		const kept = () => new Error(`${path} is not a history file Revisit wrote, so it is left as it is`);
+		const kept = () => new Error(`${path} is not a history file Time to Revisit wrote, so it is left as it is`);
 		const file = vault.getFileByPath(path);
 		if (file) {
 			const old = await vault.read(file);

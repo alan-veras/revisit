@@ -31,6 +31,11 @@ export default defineConfig(
 	},
 	...obsidianmd.configs.recommended,
 	{
+		// the plugin name keeps its capitals
+		files: ['src/**/*.ts'],
+		rules: { 'obsidianmd/ui/sentence-case': ['warn', { enforceCamelCaseLower: true, brands: ['Time to Revisit', 'Obsidian', 'Markdown'] }] },
+	},
+	{
 		// tests run in Node, never inside Obsidian
 		files: ['tests/**/*.ts'],
 		languageOptions: { globals: { ...globals.node } },

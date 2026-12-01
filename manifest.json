@@ -1,9 +1,9 @@
 {
 	"id": "revisit",
-	"name": "Revisit",
+	"name": "Time to Revisit",
 	"version": "1.7.1",
 	"minAppVersion": "1.13.0",
-	"description": "Spaced repetition flashcards with FSRS. Pick your time and review.",
+	"description": "A few minutes a day to revisit what you learned.",
 	"author": "Alan Veras",
 	"fundingUrl": "https://www.buymeacoffee.com/alanveras",
 	"isDesktopOnly": false

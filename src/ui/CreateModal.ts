@@ -47,7 +47,7 @@ export class CreateModal extends Modal {
 				this.close();
 			} catch (e) {
 				saving = false;
-				new Notice(`Revisit: ${e instanceof Error ? e.message : String(e)}`);
+				new Notice(`Time to Revisit: ${e instanceof Error ? e.message : String(e)}`);
 			}
 		};
 		const row = contentEl.createDiv({ cls: 'revisit-create-foot' });

@@ -50,7 +50,7 @@ export default class RevisitPlugin extends Plugin {
 		registerIcons();
 		this.registerView(VIEW_TYPE_REVIEW, (leaf: WorkspaceLeaf) => new ReviewView(leaf, this));
 		this.addSettingTab(new RevisitSettingTab(this.app, this));
-		this.addRibbonIcon('revisit-icon', 'Revisit', () => void this.openReview());
+		this.addRibbonIcon('revisit-icon', 'Time to Revisit', () => void this.openReview());
 		this.addRibbonIcon('revisit-icon-decks', 'Manage decks', () => void this.openDecks());
 		this.statusEl = this.addStatusBarItem();
 		this.statusEl.addClass('mod-clickable');
@@ -68,7 +68,7 @@ export default class RevisitPlugin extends Plugin {
 			callback: () =>
 				void this.writeHistory().then((r) => {
 					const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-					if (r) new Notice(`Revisit: history rebuilt, ${count(r.days, 'day')} and ${count(r.dailies, 'daily note')}.`);
+					if (r) new Notice(`Time to Revisit: history rebuilt, ${count(r.days, 'day')} and ${count(r.dailies, 'daily note')}.`);
 				}),
 		});
 		this.registerEvent(
@@ -121,7 +121,7 @@ export default class RevisitPlugin extends Plugin {
 		const { version } = this.manifest;
 		const notes = RELEASE_NOTES[version];
 		if (notes) new ReleaseNotesModal(this.app, version, notes).open();
-		else new Notice(`Revisit: no release notes for ${version}.`);
+		else new Notice(`Time to Revisit: no release notes for ${version}.`);
 	}
 
 	/** Manage decks, asking the name of a new deck. */
@@ -156,11 +156,11 @@ export default class RevisitPlugin extends Plugin {
 		);
 		const done = run.then(
 			(r) => {
-				if (r.failed.length) new Notice(`Revisit: could not write the history of ${r.failed.join('; ')}.`);
+				if (r.failed.length) new Notice(`Time to Revisit: could not write the history of ${r.failed.join('; ')}.`);
 				return r;
 			},
 			(e: unknown) => {
-				new Notice(`Revisit: could not write the history (${e instanceof Error ? e.message : String(e)}).`);
+				new Notice(`Time to Revisit: could not write the history (${e instanceof Error ? e.message : String(e)}).`);
 				return null;
 			},
 		);
@@ -188,7 +188,7 @@ export default class RevisitPlugin extends Plugin {
 		if (!this.statusEl) return;
 		const items = buildItems(this.store.cards, this.store.state);
 		const n = buildQueue(items, { now: new Date(), log: this.store.log, retrievability: (c, now) => this.scheduler.retrievability(c, now) }).length;
-		this.statusEl.setText(n ? `Revisit: ${n}` : 'Revisit');
+		this.statusEl.setText(n ? `Time to Revisit: ${n}` : 'Time to Revisit');
 	}
 
 	async openReview(): Promise<void> {
@@ -218,7 +218,7 @@ export default class RevisitPlugin extends Plugin {
 			if (card) await this.store.updateCard(card, { ...card, ...fields, id: card.id });
 			else {
 				const id = await this.store.addCard({ id: null, ...fields }, deck);
-				new Notice(`Revisit: card created (^${id})`);
+				new Notice(`Time to Revisit: card created (^${id})`);
 			}
 			this.updateStatus();
 			o.onSaved?.();
@@ -230,7 +230,7 @@ export default class RevisitPlugin extends Plugin {
 		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
 		const file = view?.file ?? null;
 		if (file && file.path.startsWith(normalizePath(this.settings.folder) + '/')) {
-			new Notice('Revisit: open the source note, not a card file.');
+			new Notice('Time to Revisit: open the source note, not a card file.');
 			return;
 		}
 		const editor = view?.editor;
