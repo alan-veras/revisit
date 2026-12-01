@@ -392,13 +392,13 @@ export class ReviewView extends ItemView {
 		const paths = this.deckPaths();
 		if (this.pickAt) this.pickAt = nearestDeck(paths, this.pickAt);
 		const at = this.pickAt;
-		const col = root.createDiv({ cls: 'revisit-col revisit-flow revisit-pick' });
-		col.createEl('h2', { text: 'Which deck?', cls: 'revisit-serif' });
+		const col = root.createDiv({ cls: 'revisit-col revisit-flow revisit-decks revisit-pick' });
+		col.createEl('h2', { text: 'Which deck?', cls: 'revisit-serif revisit-manage-title' });
 		const grid = col.createDiv({ cls: 'revisit-decks-grid' });
 		const tiles = [{ path: at || ALL, name: at ? deckName(at) : 'All decks', whole: true }, ...childDecks(paths, at).map((d) => ({ ...d, whole: false }))];
 		let focus: HTMLElement | null = null;
 		tiles.forEach((d, i) => {
-			const slot = grid.createDiv({ cls: 'revisit-slot' + (d.whole ? ' is-all' : '') });
+			const slot = grid.createDiv({ cls: 'revisit-slot' });
 			const f = slot.createEl('button', { text: d.name, cls: 'revisit-folder revisit-serif' });
 			f.onclick = () => this.pickDeck(d.path);
 			if (d.path === this.picked || (!focus && i === 0)) focus = f;
