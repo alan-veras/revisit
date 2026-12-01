@@ -506,7 +506,7 @@ export class ReviewView extends ItemView {
 
 	// ---- Review ----
 
-	/** The card to ask now: waiting cards whose time has come go first; with the queue empty and time left, a step due soon is asked early. */
+	/** The card to ask now: waiting cards whose time has come go first; with the queue empty and time left, a step due soon is asked early (but not the card just graded). */
 	private nextItem(now: number): QueueItem | undefined {
 		const ready = this.waiting.filter((it) => (it.fsrs?.due.getTime() ?? 0) <= now);
 		const hold = this.holdWaiting;
@@ -518,7 +518,9 @@ export class ReviewView extends ItemView {
 			this.queue.splice(this.index, 0, ...ready.filter((it) => !ahead.has(it.key)));
 		}
 		if (this.queue[this.index] || now >= this.endsAt) return this.queue[this.index];
-		const early = learnAhead(this.waiting, new Date(now))[0];
+		// never the card just graded: asked again at once, its grade would seem to do nothing
+		const last = this.queue[this.index - 1]?.key;
+		const early = learnAhead(this.waiting, new Date(now)).find((it) => it.key !== last);
 		if (!early) return undefined;
 		this.waiting = this.waiting.filter((it) => it !== early);
 		this.queue.splice(this.index, 0, early);

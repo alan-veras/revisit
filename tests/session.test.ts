@@ -69,6 +69,13 @@ describe('a session with learning steps', () => {
 		expect(view({ fields: { waiting: [far] } }).nextItem(now.getTime())).toBeUndefined();
 	});
 
+	it('does not ask the card just graded again at once, even as the only one left', () => {
+		const just = item('lstep01', learning(new Date(now.getTime() + 10 * MIN)));
+		const other = item('lstep02', learning(new Date(now.getTime() + 15 * MIN)));
+		expect(view({ fields: { queue: [just], index: 1, waiting: [just] } }).nextItem(now.getTime())).toBeUndefined();
+		expect(view({ fields: { queue: [just], index: 1, waiting: [just, other] } }).nextItem(now.getTime())).toBe(other);
+	});
+
 	it('ends when the time is over, even with a step waiting', () => {
 		const early = item('lstep01', learning(new Date(now.getTime() + 9 * MIN)));
 		expect(view({ fields: { waiting: [early], endsAt: now.getTime() - 1 } }).nextItem(now.getTime())).toBeUndefined();
