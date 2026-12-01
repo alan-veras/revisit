@@ -149,3 +149,27 @@ describe('Manage decks', () => {
 		expect(empty.mode).toBe('decks');
 	});
 });
+
+describe('Decks on Done', () => {
+	const click = (v: Flow) => {
+		const root = new El();
+		(v as unknown as { decksLink(parent: El): void }).decksLink(root);
+		root.find('Decks')?.onclick?.();
+	};
+
+	it('goes to Which deck? with the same time, at the level of the deck just reviewed', () => {
+		const v = view([card('la1', 'R/AWS/EC2.md')], {}, { mode: 'done', deck: 'AWS/EC2', minutes: 7 });
+		click(v);
+		expect(v.mode).toBe('pick');
+		expect([v.pickAt, v.picked, v.deck, v.minutes]).toEqual(['AWS', 'AWS/EC2', null, 7]);
+		const all = view([card('la1', 'R/AWS.md')], {}, { mode: 'done', pickAt: 'AWS', picked: 'AWS' });
+		click(all);
+		expect([all.pickAt, all.picked]).toEqual(['', '*']);
+	});
+
+	it('still opens Manage decks for a session started there', () => {
+		const v = view([card('la1', 'R/AWS.md')], {}, { mode: 'done', from: 'manage', deck: 'AWS', origin: 'AWS' });
+		click(v);
+		expect(v.mode).toBe('decks');
+	});
+});

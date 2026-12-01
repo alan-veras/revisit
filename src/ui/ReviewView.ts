@@ -950,7 +950,15 @@ export class ReviewView extends ItemView {
 	// ---- Decks ----
 
 	private decksLink(parent: HTMLElement): void {
-		parent.createEl('a', { text: 'Decks', cls: 'revisit-link' }).onclick = () => this.showDecks();
+		parent.createEl('a', { text: 'Decks', cls: 'revisit-link' }).onclick = () => (this.from === 'flow' ? this.pickAgain() : this.showDecks());
+	}
+
+	/** Decks on Done, for a session of the review flow: Which deck?, same time, on the deck just reviewed. */
+	private pickAgain(): void {
+		this.picked = this.deck ?? ALL;
+		this.pickAt = this.deck ? parentDeck(this.deck) : '';
+		this.deck = null;
+		this.show('pick');
 	}
 
 	/** Opens the folders, unless a session is running. */
