@@ -560,12 +560,11 @@ export class ReviewView extends ItemView {
 		this.preview = this.plugin.scheduler.preview(item.fsrs ?? freshCard(new Date()), new Date());
 		this.bar = root.createDiv({ cls: 'revisit-bar' }).createEl('i');
 		this.tick();
-		if (!Platform.isMobile) this.drawPauseButton(root);
+		if (!Platform.isMobile) this.drawPauseButton(root, deckPath(item, this.base));
 		const hint = root.createDiv({ cls: 'revisit-hint', text: isNew(item.fsrs) ? NEW_HINT : '' });
 		const col = root.createDiv({ cls: 'revisit-col' });
 		const { front, back } = faces(item);
 		const path = item.card.file ?? '';
-		col.createDiv({ text: deckPath(item, this.base), cls: 'revisit-deckline' });
 		const q = col.createDiv({ cls: 'revisit-q revisit-serif' });
 		const answer = col.createDiv({ cls: 'revisit-answer' });
 		const a = answer.createDiv({ cls: 'revisit-a revisit-serif' });
@@ -596,12 +595,13 @@ export class ReviewView extends ItemView {
 
 	// ---- Pause ----
 
-	/** A faint ⏸ under the time line, seen only when the pointer is up there. */
-	private drawPauseButton(root: HTMLElement): void {
+	/** A faint ⏸ under the time line, with the card's deck beside it, seen only when the pointer is up there. */
+	private drawPauseButton(root: HTMLElement, deck: string): void {
 		const zone = root.createDiv({ cls: 'revisit-pause-zone' });
 		const btn = zone.createEl('button', { cls: 'revisit-pause-btn clickable-icon', attr: { 'aria-label': 'Pause' } });
 		setIcon(btn, 'pause');
 		btn.onclick = () => this.pause();
+		if (deck) zone.createSpan({ text: deck, cls: 'revisit-deckline' });
 	}
 
 	private togglePause(): void {

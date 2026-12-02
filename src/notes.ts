@@ -10,7 +10,7 @@ export const RELEASE_NOTES: Record<string, string> = {
 
 **Progress of a card.** Its state and when it comes back, how many times you reviewed and forgot it, its interval, your chance of recalling it today, and a chart with a dot for each grade, higher as the card goes further ahead.
 
-**The deck while you review.** A faint line above the question says which deck the card is from.`,
+**The deck while you review.** On a computer, bring the pointer near the time line: the card's deck shows beside the ⏸.`,
 	'1.9.2': `**A card you just graded no longer comes back at once.** When it was the last card left in learning, Good or Hard brought it right back. Now the session ends and tells you when it returns; *Keep going* still asks it if you want.`,
 	'1.9.1': `**Time to Revisit is now under the GPL-3.0 license.** Nothing changes in how it works. Want to help? See CONTRIBUTING.md in the repository.`,
 	'1.9.0': `**See what is in each deck.** Under its name, on *Which deck?* and *Manage decks*: how many cards are new, learning and in review, subdecks included. A missed day does not make them grow.
