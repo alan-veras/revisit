@@ -13,6 +13,8 @@ import type RevisitPlugin from '../main';
 import { newSessionId } from '../store/data';
 import { DeckPicker } from './DeckPicker';
 import { AppearanceModal } from './AppearanceModal';
+import { ProgressModal } from './ProgressModal';
+import { deckPath, searchItems } from '../core/search';
 import { CardGrid, GridCard } from './CardGrid';
 
 export const VIEW_TYPE_REVIEW = 'revisit-review';
@@ -124,6 +126,11 @@ export class ReviewView extends ItemView {
 	/** the flip cards of the opened folder */
 	private grid: CardGrid | null = null;
 	private answersBtn: HTMLElement | null = null;
+	/** the cards a search found */
+	private found: CardGrid | null = null;
+	/** what is typed in the search field; kept while the screen is redrawn */
+	private query = '';
+	private queryScope = '';
 
 	constructor(
 		leaf: WorkspaceLeaf,
@@ -558,6 +565,7 @@ export class ReviewView extends ItemView {
 		const col = root.createDiv({ cls: 'revisit-col' });
 		const { front, back } = faces(item);
 		const path = item.card.file ?? '';
+		col.createDiv({ text: deckPath(item, this.base), cls: 'revisit-deckline' });
 		const q = col.createDiv({ cls: 'revisit-q revisit-serif' });
 		const answer = col.createDiv({ cls: 'revisit-answer' });
 		const a = answer.createDiv({ cls: 'revisit-a revisit-serif' });
@@ -677,6 +685,7 @@ export class ReviewView extends ItemView {
 			const menu = new Menu();
 			menu.addItem((i) => i.setTitle('Pause').setIcon('pause').onClick(() => this.pause()));
 			menu.addItem((i) => i.setTitle('Edit card').setIcon('pencil').onClick(() => this.editCard()));
+			menu.addItem((i) => i.setTitle('Progress…').setIcon('line-chart').onClick(() => this.showProgress(this.queue[this.index])));
 			menu.addItem((i) => i.setTitle('Open source note').setIcon('file-text').onClick(() => this.openSource()));
 			menu.addItem((i) => i.setTitle('Delete card').setIcon('trash').onClick(() => void this.confirmDelete()));
 			menu.addItem((i) => i.setTitle('Undo last grade').setIcon('undo-2').onClick(() => void this.undoLast()));
@@ -1058,13 +1067,16 @@ export class ReviewView extends ItemView {
 		const empty = !this.plugin.store.cards.length && !paths.length;
 		col.createEl('h2', { text: 'Manage decks', cls: 'revisit-serif revisit-manage-title' });
 		if (empty) col.createDiv({ text: 'No cards yet. Add a deck, or select text in a note and run New card.', cls: 'revisit-muted' });
+		const searchAt = col.createDiv();
 		const grid = col.createDiv({ cls: 'revisit-decks-grid' });
 		if (!empty) this.drawFolders(grid, [{ path: ALL, name: 'All decks' }, ...childDecks(paths, '')], quiet ? null : 0);
 		// outside the grid, which holds decks only
 		const add = col.createEl('button', { text: 'New deck', cls: 'revisit-new' });
 		add.onclick = () => this.askDeck('');
 		// with no cards yet the review flow has nothing to offer
-		if (!empty) col.createEl('button', { text: backTo('Review'), cls: 'revisit-quiet' }).onclick = () => this.show('time');
+		const back = empty ? null : col.createEl('button', { text: backTo('Review'), cls: 'revisit-quiet' });
+		if (back) back.onclick = () => this.show('time');
+		if (!empty) this.drawSearch(searchAt, ALL, false, () => [grid, add, ...(back ? [back] : [])], () => this.items(null));
 	}
 
 	/** Folder buttons, coming in one after the other from `delay` ms on; null draws them still. */
@@ -1142,7 +1154,10 @@ export class ReviewView extends ItemView {
 			// nothing now: say when the next card comes (a learning step in minutes, or tomorrow)
 		} else head.createDiv({ text: nextCardLabel(this.items(deck), now) ?? 'Nothing to review', cls: 'revisit-muted revisit-deck-go' });
 
-		const body = panel.createDiv({ cls: 'revisit-deck-body' });
+		let body: HTMLElement | null = null;
+		this.drawSearch(panel, this.openDeck, true, () => (body ? [body] : []), () => this.items(deck));
+		body = panel.createDiv({ cls: 'revisit-deck-body' });
+		if (this.query.trim()) body.addClass('revisit-hidden');
 		const subdecks = deck === null ? [] : childDecks(paths, deck);
 		if (subdecks.length) this.drawFolders(body.createDiv({ cls: 'revisit-decks-grid' }), subdecks, quiet ? null : from ? 200 : 0);
 		if (cards.length) this.grid = this.addChild(new CardGrid(this.app, body, cards, still, (item, ev) => this.cardMenu(item, ev)));
@@ -1171,6 +1186,7 @@ export class ReviewView extends ItemView {
 	private dropGrid(): void {
 		if (this.grid) this.removeChild(this.grid);
 		this.grid = null;
+		this.dropFound();
 		this.answersBtn = null;
 	}
 
@@ -1183,9 +1199,60 @@ export class ReviewView extends ItemView {
 		const menu = new Menu();
 		menu.addItem((i) => i.setTitle('Edit card').setIcon('pencil').onClick(() => this.plugin.openCreate({ card, onSaved: () => this.redrawDeck() })));
 		menu.addItem((i) => i.setTitle('Move to deck…').setIcon('folder-input').onClick(() => this.moveCard(card)));
+		menu.addItem((i) => i.setTitle('Progress…').setIcon('line-chart').onClick(() => this.showProgress(item)));
 		if (target) menu.addItem((i) => i.setTitle('Open source note').setIcon('file-text').onClick(() => void this.app.workspace.openLinkText(target, card.file ?? '', 'split')));
 		menu.addItem((i) => i.setTitle('Delete card').setIcon('trash').onClick(() => void this.deleteFromGrid(card)));
 		menu.showAtMouseEvent(ev);
+	}
+
+	private showProgress(item: QueueItem | undefined): void {
+		if (!item) return;
+		const { store, scheduler } = this.plugin;
+		new ProgressModal(this.app, item, store.log, scheduler, this.base).open();
+	}
+
+	private dropFound(): void {
+		if (this.found) this.removeChild(this.found);
+		this.found = null;
+	}
+
+	/** The search field under a title: while it holds text, `rest` gives way to the cards found among `items`. */
+	private drawSearch(parent: HTMLElement, scope: string, inDeck: boolean, rest: () => HTMLElement[], items: () => QueueItem[]): void {
+		if (this.queryScope !== scope) this.query = '';
+		this.queryScope = scope;
+		const input = parent.createEl('input', { type: 'text', cls: 'revisit-search', placeholder: 'Search cards…', attr: { 'aria-label': 'Search cards', spellcheck: 'false' } });
+		input.value = this.query;
+		const results = parent.createDiv({ cls: inDeck ? 'revisit-results revisit-deck-body' : 'revisit-results' });
+		const run = () => {
+			this.query = input.value;
+			this.dropFound();
+			results.empty();
+			const typed = this.query.trim() !== '';
+			rest().forEach((el) => el.toggleClass('revisit-hidden', typed));
+			if (!typed) return;
+			const hits = searchItems(items(), this.query);
+			if (!hits.length) return void results.createDiv({ text: 'No card found.', cls: 'revisit-muted' });
+			const cards = this.gridCards(hits);
+			this.found = this.addChild(new CardGrid(this.app, inDeck ? results : this.contentEl, cards, still, (item, ev) => this.cardMenu(item, ev), (item) => deckPath(item, this.base), results));
+		};
+		input.oninput = run;
+		input.onkeydown = (ev) => {
+			if (ev.key !== 'Escape') return;
+			ev.stopPropagation();
+			ev.preventDefault();
+			if (input.value) {
+				input.value = '';
+				run();
+			} else input.blur();
+		};
+		run();
+	}
+
+	private gridCards(own: QueueItem[]): GridCard[] {
+		const now = new Date();
+		const decks = groupDecks(own, this.base, new Set(), now, (c, t) => this.plugin.scheduler.retrievability(c, t));
+		const byKey = new Map(own.map((it) => [it.key, it]));
+		return browseOrder(decks.flatMap((d) => d.rows)).map((row): GridCard => ({ row, item: byKey.get(row.key) as QueueItem }));
 	}
 
 	private redrawDeck(): void {

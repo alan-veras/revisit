@@ -188,3 +188,30 @@
 .revisit-looks-actions button.revisit-looks-remove { color: var(--text-muted); background: none; box-shadow: none; }
 .revisit-file { display: none; }
 @media (max-width: 480px) { .revisit-swatches { gap: var(--size-4-2); } }
+
+/* search and progress of a card */
+.revisit-hidden { display: none !important; }
+.revisit-search { display: block; width: 100%; max-width: 420px; margin: 0 auto var(--size-4-2); }
+.revisit-deck .revisit-search { max-width: none; margin: 0 0 var(--size-4-3); }
+.revisit-results { min-height: 0; }
+.revisit-results:empty { display: none; }
+.revisit-results > .revisit-muted { text-align: center; padding: var(--size-4-4) 0; }
+.revisit-card-path { font-size: var(--font-ui-smaller); color: var(--text-faint); letter-spacing: .02em; padding-right: 22px; }
+.revisit-deckline { margin-bottom: calc(var(--size-4-4) * -1); font-size: var(--font-ui-smaller); color: var(--text-faint); text-align: center; }
+.revisit-progress { max-width: 460px; }
+.revisit-progress-deck { font-size: var(--font-ui-smaller); color: var(--text-faint); margin-bottom: var(--size-4-2); }
+.revisit-progress-state { font-size: var(--font-ui-medium); }
+.revisit-progress-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--size-4-2); margin: var(--size-4-3) 0; }
+.revisit-progress-stat { background: var(--background-secondary); border-radius: var(--radius-m); padding: var(--size-4-2) var(--size-4-3); }
+.revisit-progress-stat small { display: block; color: var(--text-faint); text-transform: uppercase; letter-spacing: .06em; font-size: var(--font-ui-smaller); }
+.revisit-progress-stat div { font-size: var(--font-ui-large); }
+.revisit-progress-legend { display: flex; gap: var(--size-4-3); font-size: var(--font-ui-smaller); }
+.revisit-progress-title { margin: var(--size-4-3) 0 var(--size-4-1); font-size: var(--font-ui-smaller); color: var(--text-faint); text-transform: uppercase; letter-spacing: .06em; }
+.revisit-progress-log { display: grid; grid-template-columns: 1fr auto; row-gap: 2px; font-size: var(--font-ui-small); color: var(--text-muted); }
+.revisit-progress-grid { stroke: var(--background-modifier-border); }
+.revisit-progress-axis { font-size: 10px; fill: var(--text-faint); }
+.revisit-progress-line { fill: none; stroke: var(--text-faint); stroke-width: 1; opacity: .6; }
+.revisit-pg1 { color: rgb(var(--color-red-rgb)); fill: rgb(var(--color-red-rgb)); }
+.revisit-pg2 { color: rgb(var(--color-orange-rgb)); fill: rgb(var(--color-orange-rgb)); }
+.revisit-pg3 { color: rgb(var(--color-green-rgb)); fill: rgb(var(--color-green-rgb)); }
+.revisit-pg4 { color: rgb(var(--color-blue-rgb)); fill: rgb(var(--color-blue-rgb)); }

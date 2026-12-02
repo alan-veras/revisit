@@ -4,6 +4,13 @@
  * Plain markdown, in the words of someone using Revisit.
  */
 export const RELEASE_NOTES: Record<string, string> = {
+	'1.10.0': `**Look of the decks.** Each deck tile can have a colour or a picture: *Appearance*, in the ⋯ of a deck.
+
+**Search cards.** A field under *Manage decks*, and inside an open deck: it looks at the front and the back, with no care for accents or capitals, and shows each card with its deck. The ⋯ of a card has a new *Progress…*.
+
+**Progress of a card.** Its state and when it comes back, how many times you reviewed and forgot it, its interval, your chance of recalling it today, and a chart with a dot for each grade, higher as the card goes further ahead.
+
+**The deck while you review.** A faint line above the question says which deck the card is from.`,
 	'1.9.2': `**A card you just graded no longer comes back at once.** When it was the last card left in learning, Good or Hard brought it right back. Now the session ends and tells you when it returns; *Keep going* still asks it if you want.`,
 	'1.9.1': `**Time to Revisit is now under the GPL-3.0 license.** Nothing changes in how it works. Want to help? See CONTRIBUTING.md in the repository.`,
 	'1.9.0': `**See what is in each deck.** Under its name, on *Which deck?* and *Manage decks*: how many cards are new, learning and in review, subdecks included. A missed day does not make them grow.

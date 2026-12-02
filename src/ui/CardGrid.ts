@@ -46,10 +46,14 @@ export class CardGrid extends Component {
 		private cards: GridCard[],
 		private still: () => boolean,
 		private menu: (item: QueueItem, ev: MouseEvent) => void,
+		/** a line above each card, such as the deck of a search result */
+		private label?: (item: QueueItem) => string,
+		/** where the grid goes, when not at the end of `scroller` */
+		host: HTMLElement = scroller,
 	) {
 		super();
-		this.el = scroller.createDiv({ cls: 'revisit-cards' });
-		this.sentinel = scroller.createDiv({ cls: 'revisit-cards-more' });
+		this.el = host.createDiv({ cls: 'revisit-cards' });
+		this.sentinel = host.createDiv({ cls: 'revisit-cards-more' });
 	}
 
 	onload(): void {
@@ -151,6 +155,7 @@ export class CardGrid extends Component {
 		const more = el.createEl('button', { cls: 'revisit-card-menu clickable-icon', attr: { 'aria-label': 'Card actions' } });
 		setIcon(more, 'more-horizontal');
 		more.onclick = (ev) => this.menu(item, ev);
+		if (this.label) el.createDiv({ text: this.label(item), cls: 'revisit-card-path' });
 		if (!tile.flipped) {
 			this.question(tile, 'revisit-card-q revisit-serif');
 			const info = el.createDiv({ cls: 'revisit-card-info' });
