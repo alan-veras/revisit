@@ -6,7 +6,7 @@ import { shiftClock, timeLeft } from '../core/pause';
 import { dayEnd } from '../core/day';
 import { dayOf, keepsSession } from '../core/history';
 import { freshCard, fromStored, gradedAt, isNew, State, toStored } from '../core/scheduler';
-import { buildItems, buildQueue, extraQueue, countsLabel, faces, itemsFor, learnAhead, nextCardLabel, QueueItem, stateCounts } from '../core/queue';
+import { buildItems, buildQueue, extraQueue, countsLabel, gradedEarly, faces, itemsFor, learnAhead, nextCardLabel, QueueItem, stateCounts } from '../core/queue';
 import { clozes } from '../core/format';
 import { GRADES, Grade, Card, CardState } from '../core/types';
 import type RevisitPlugin from '../main';
@@ -795,7 +795,7 @@ export class ReviewView extends ItemView {
 		// scheduled from the moment of the grade: a card left open for a while is not dated back
 		const now = new Date();
 		const next = gradedAt(this.preview[grade].card, now);
-		const entry = { id: item.key, t: now.toISOString(), grade, seconds: Math.round((Date.now() - this.shownAt) / 1000), type: item.card.type, new: isNew(item.fsrs), extra: false, state: item.fsrs?.state ?? 0, s: this.session, due: next.due.toISOString() };
+		const entry = { id: item.key, t: now.toISOString(), grade, seconds: Math.round((Date.now() - this.shownAt) / 1000), type: item.card.type, new: isNew(item.fsrs), extra: gradedEarly(item.fsrs, now, store.log), state: item.fsrs?.state ?? 0, s: this.session, due: next.due.toISOString() };
 		const before = store.state[item.key];
 		store.setEntry(item.key, { ...before, st: before?.st ?? 'active', fsrs: toStored(next) });
 		const undo: Undo = { item, index: this.index, gen: this.gen, before, fsrs: item.fsrs, day: dayOf(now.getTime()) };

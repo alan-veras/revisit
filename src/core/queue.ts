@@ -217,6 +217,16 @@ export function nextCardLabel(items: QueueItem[], now: Date): string | null {
 }
 
 /**
+ * Whether a grade at `now` comes before the card's time: a new card past today's allowance, a learning step before its
+ * minutes are up, a review before its day. The log keeps it as `extra`, so a review ahead is never mistaken for one due.
+ */
+export function gradedEarly(card: FsrsCard | undefined, now: Date, log: RevlogEntry[]): boolean {
+	if (isNew(card)) return today(log, now).introduced >= NEW_PER_DAY;
+	const c = card as FsrsCard;
+	return c.due.getTime() > (learning(c) ? now.getTime() : endOfDay(now).getTime());
+}
+
+/**
  * What "Keep going" reviews once today's queue is empty, in this order: new cards past
  * the daily allowance, then cards ahead of their day (soonest first). Reviewing ahead
  * is the last resort because an early success barely lengthens the next interval.

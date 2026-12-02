@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildItems, buildQueue, burySiblings, countsLabel, extraQueue, faces, interleave, itemsFor, stateCounts, nextCardLabel } from '../src/core/queue';
+import { buildItems, buildQueue, burySiblings, countsLabel, extraQueue, faces, gradedEarly, interleave, itemsFor, stateCounts, nextCardLabel } from '../src/core/queue';
 import { formatInterval, freshCard, fromStored, Scheduler, toStored } from '../src/core/scheduler';
 import { Card, CardState, RevlogEntry } from '../src/core/types';
 
@@ -210,5 +210,24 @@ describe('counts by state', () => {
 		expect(count(cards, {}, 'AWS').new).toBe(2);
 		expect(count(cards, {}, 'AWS/EC2').new).toBe(1);
 		expect(count(cards).new).toBe(3);
+	});
+	describe('gradedEarly', () => {
+		const fsrs = (st: CardState) => fromStored(st.fsrs as NonNullable<CardState['fsrs']>);
+		it('a review due today or before is on time; one due tomorrow is early', () => {
+			expect(gradedEarly(fsrs(reviewed(at(-2))), now, [])).toBe(false);
+			expect(gradedEarly(fsrs(reviewed(new Date(2026, 10, 24, 23, 0))), now, [])).toBe(false);
+			expect(gradedEarly(fsrs(reviewed(at(1))), now, [])).toBe(true);
+		});
+		it('a learning step is early until its minutes are up', () => {
+			const step = (due: Date) => ({ ...freshCard(now), state: 1, due, reps: 1 });
+			expect(gradedEarly(step(new Date(now.getTime() + 5 * 60_000)), now, [])).toBe(true);
+			expect(gradedEarly(step(new Date(now.getTime() - 60_000)), now, [])).toBe(false);
+		});
+		it('a new card is early only past the daily allowance', () => {
+			expect(gradedEarly(undefined, now, [])).toBe(false);
+			const ten = Array.from({ length: 10 }, (_, i) => entry(`lx${i}`, true));
+			expect(gradedEarly(freshCard(now), now, ten.slice(0, 9))).toBe(false);
+			expect(gradedEarly(freshCard(now), now, ten)).toBe(true);
+		});
 	});
 });

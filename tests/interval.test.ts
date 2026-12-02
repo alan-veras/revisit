@@ -46,6 +46,7 @@ async function review(item: QueueItem, grade: Grade, shown: Date, pressed: Date)
 			scheduler,
 			store: {
 				state,
+				log,
 				setEntry: (k: string, e: CardState | undefined) => void (e ? (state[k] = e) : delete state[k]),
 				saveState: () => Promise.resolve(),
 				appendLog: (e: RevlogEntry) => Promise.resolve(void log.push(e)),
