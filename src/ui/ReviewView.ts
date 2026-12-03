@@ -1079,7 +1079,6 @@ export class ReviewView extends ItemView {
 		// outside the grid, which holds decks only
 		const add = col.createDiv({ cls: 'revisit-manage-actions' });
 		add.createEl('button', { text: 'New deck', cls: 'revisit-new' }).onclick = () => this.askDeck('');
-		if (!empty) add.createEl('button', { text: 'Data', cls: 'revisit-new' }).onclick = () => this.showData(null);
 		// with no cards yet the review flow has nothing to offer
 		const back = empty ? null : col.createEl('button', { text: backTo('Review'), cls: 'revisit-quiet' });
 		if (back) back.onclick = () => this.show('time');
@@ -1152,6 +1151,8 @@ export class ReviewView extends ItemView {
 			this.answersBtn = head.createEl('button', { text: 'Show answers', cls: 'revisit-answers' });
 			this.answersBtn.onclick = () => this.toggleAnswers();
 		}
+		// the numbers of this deck and its subdecks, or of every deck on All decks
+		if (cards.length) head.createEl('button', { text: 'Data', cls: 'revisit-answers' }).onclick = () => this.showData(deck);
 		// Start sits by the title, so a deck of a thousand cards never hides it
 		const ahead = queue.length ? [] : this.aheadQueue(deck);
 		if (queue.length || ahead.length) {
