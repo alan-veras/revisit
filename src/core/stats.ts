@@ -2,6 +2,7 @@ import { dayStart, daysBetween } from './day';
 import { deckOf, inDeck } from './decks';
 import type { QueueItem } from './queue';
 import { MAX_LOOK_MS } from './history';
+import { isLapse } from './progress';
 import { isNew } from './scheduler';
 import type { RevlogEntry } from './types';
 
@@ -110,7 +111,7 @@ export function byType(log: RevlogEntry[], o: StatsOptions): TypeStats[] {
 			good: share(3),
 			easy: share(4),
 			seconds: median(rows.map((e) => e.seconds)),
-			lapses: rows.filter((e) => e.grade === 1 && e.state === 2).length,
+			lapses: rows.filter((e) => isLapse(e)).length,
 			retention: r,
 			matureN,
 			trend: r !== null && prev !== null ? r - prev : null,
@@ -160,7 +161,7 @@ export function hardest(items: QueueItem[], log: RevlogEntry[], o: StatsOptions 
 	for (const it of items) {
 		const mine = byKey.get(it.key);
 		if (!mine?.length || (o.type && it.card.type !== o.type)) continue;
-		const lapses = mine.filter((e) => e.grade === 1 && e.state === 2).length;
+		const lapses = mine.filter((e) => isLapse(e)).length;
 		const seconds = median(mine.map((e) => e.seconds));
 		const typeMedian = typeSeconds.get(it.card.type) ?? null;
 		const slow = mine.length >= 3 && seconds !== null && typeMedian !== null && seconds > SLOW_FACTOR * typeMedian;

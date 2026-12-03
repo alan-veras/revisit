@@ -3,7 +3,7 @@ import { cardLog, height, summarize } from '../src/core/progress';
 import { freshCard, State } from '../src/core/scheduler';
 import { RevlogEntry } from '../src/core/types';
 
-const e = (id: string, t: string, grade: number, due?: string): RevlogEntry => ({ id, t, grade, seconds: 3, type: 'Question', new: false, extra: false, ...(due ? { due } : {}) });
+const e = (id: string, t: string, grade: number, due?: string, state?: number): RevlogEntry => ({ id, t, grade, seconds: 3, type: 'Question', new: false, extra: false, ...(due ? { due } : {}), ...(state !== undefined ? { state } : {}) });
 const now = new Date(2026, 10, 1, 12);
 
 describe('progress', () => {
@@ -22,6 +22,14 @@ describe('progress', () => {
 		expect(p).toMatchObject({ state: 'Review', reviews: 5, lapses: 1, interval: 20 });
 		expect(p.points.map((x) => x.interval)).toEqual([3, 1]);
 		expect(p.last.map((x) => x.grade)).toEqual([1, 3]);
+	});
+	it('counts lapses from the log, as the data screen does, even after the schedule started over', () => {
+		// forgotten twice while mature, then the card came back as new on another device: the schedule says 0
+		const log = [e('a', '2026-10-01T10:00:00Z', 1, undefined, State.Review), e('a', '2026-10-01T10:01:00Z', 1, undefined, State.Relearning), e('a', '2026-10-05T10:00:00Z', 1, undefined, State.Review), e('a', '2026-10-06T10:00:00Z', 1, undefined, State.New)];
+		const restarted = { ...freshCard(now), state: State.Review, reps: 2, lapses: 0 };
+		expect(summarize(log, restarted).lapses).toBe(2);
+		// lines with no state: the schedule's count stays
+		expect(summarize([e('a', '2026-10-01T10:00:00Z', 1)], { ...restarted, lapses: 3 }).lapses).toBe(3);
 	});
 	it('puts a day at the bottom and a year at the top, on a log scale', () => {
 		expect(height(0)).toBe(0);
