@@ -4,6 +4,17 @@
  * Plain markdown, in the words of someone using Revisit.
  */
 export const RELEASE_NOTES: Record<string, string> = {
+	'1.11.0': `**Where it is hard.** A new *Data* screen shows how you are doing, from your own reviews. Open it with *Data* beside *New deck* in *Manage decks*, or with *Data…* in the ⋯ of a deck to see just that deck and its subdecks.
+
+**Types.** For each kind of card: how you graded it, how much of what you had learned you still recalled, and how that moved against the 30 days before. Tap a type to see its cards. With few reviews it says so instead of giving a number you cannot trust.
+
+**Cards.** The cards you forget most, each with the reason: forgotten often, slow to answer, or a type that is going badly. Tap one to open its *Progress*.
+
+**Load.** The reviews due in the next two weeks, the ones already late, and a warning on the days that pile up.
+
+**Time.** Minutes and days you studied in the last 30 days, against the 30 before.
+
+**Each review now remembers its deck**, so a card you move later keeps its past where it was. Older reviews use the deck the card has today.`,
 	'1.10.0': `**Look of the decks.** Each deck tile can have a colour or a picture: *Appearance*, in the ⋯ of a deck.
 
 **Search cards.** A field under *Manage decks*, and inside an open deck: it looks at the front and the back, with no care for accents or capitals, and shows each card with its deck. The ⋯ of a card has a new *Progress…*.
