@@ -46,7 +46,7 @@ const NAV = '.revisit-folder, .revisit-card, button.revisit-deck-go, button.revi
 
 const KEYS: [string, string][] = [
 	['1 2 3 4', '2, 5, 10 min, other time'],
-	['Space', 'Flip the card'],
+	['Space, Num 0', 'Flip the card'],
 	['1 2 3 4', 'Again, Hard, Good, Easy'],
 	['P', 'Pause or resume'],
 	['Esc', 'Back: leave the session, go back a screen, go up a deck'],
@@ -152,6 +152,13 @@ export class ReviewView extends ItemView {
 			});
 		['1', '2', '3', '4'].forEach((k) => on(k, () => this.digit(Number(k))));
 		on(' ', () => this.flip());
+		// numpad 0 flips too, with Num Lock on ('0') or off ('Insert'); the 0 of the top row does not
+		for (const key of ['0', 'Insert'])
+			scope.register([], key, (evt) => {
+				if (evt.code !== 'Numpad0' || typing(evt.target as Node | null) || this.mode === 'data') return true;
+				this.flip();
+				return false;
+			});
 		on('p', () => this.togglePause());
 		on('e', () => this.editCard());
 		on('o', () => this.openSource());
