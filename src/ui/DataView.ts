@@ -12,6 +12,8 @@ const TABS: { id: DataTab; label: string }[] = [
 ];
 /** a wide screen shows a month, a narrow one two weeks */
 const WIDE = 700;
+/** Days drawn by the Load and Time charts at this width. */
+export const chartDays = (width: number): number => (width >= WIDE ? 30 : 14);
 
 export interface DataSource {
 	items(): QueueItem[];
@@ -30,6 +32,8 @@ export class DataView {
 	private type = '';
 	private body!: HTMLElement;
 	private tabs: HTMLElement[] = [];
+	/** days the charts were drawn with; 0 before the first draw */
+	private days = 0;
 
 	constructor(private src: DataSource) {}
 
@@ -50,6 +54,12 @@ export class DataView {
 		this.render(root);
 	}
 
+	/** The pane changed width: the screen is drawn again only when the charts would show another number of days. */
+	resize(width: number): void {
+		if (!this.days || chartDays(width) === this.days) return;
+		this.render(this.body);
+	}
+
 	private go(tab: DataTab, type = ''): void {
 		this.tab = tab;
 		this.type = type;
@@ -63,13 +73,13 @@ export class DataView {
 			b.setAttr('aria-selected', String(on));
 		});
 		this.body.empty();
-		const wide = (from.closest('.revisit') ?? from).clientWidth >= WIDE;
+		this.days = chartDays((from.closest('.revisit') ?? from).clientWidth);
 		const o = { now: new Date(), deck: this.src.deck, items: this.src.items(), base: this.src.base };
 		const log = this.src.log();
 		if (this.tab === 'types') this.drawTypes(log, o);
 		else if (this.tab === 'cards') this.drawCards(log, o);
-		else if (this.tab === 'load') this.drawLoad(o, wide ? 30 : 14);
-		else this.drawTime(log, o, wide ? 30 : 14);
+		else if (this.tab === 'load') this.drawLoad(o, this.days);
+		else this.drawTime(log, o, this.days);
 	}
 
 	// ---- Types ----

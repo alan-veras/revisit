@@ -1463,6 +1463,11 @@ export class ReviewView extends ItemView {
 		return [...decks].sort((a, b) => a.localeCompare(b));
 	}
 
+	/** The data charts draw a month on a wide pane and two weeks on a narrow one: they follow the pane when it is resized. */
+	onResize(): void {
+		if (this.mode === 'data') this.data?.resize(this.contentEl.clientWidth);
+	}
+
 	async onClose(): Promise<void> {
 		if (this.mode === 'review') this.saveHistory();
 		window.clearTimeout(this.disarm);
