@@ -4,6 +4,7 @@
  * Plain markdown, in the words of someone using Revisit.
  */
 export const RELEASE_NOTES: Record<string, string> = {
+	'1.11.1': `**Data is a button inside every deck, All decks included.** Open a deck and press *Data* by *Show answers*: the numbers of that deck and its subdecks, or of every deck on *All decks*. It replaces the *Data* button that sat under the tiles in 1.11.0.`,
 	'1.11.0': `**Where it is hard.** A new *Data* screen shows how you are doing, from your own reviews. Open it with *Data* beside *New deck* in *Manage decks*, or with *Data…* in the ⋯ of a deck to see just that deck and its subdecks.
 
 **Types.** For each kind of card: how you graded it, how much of what you had learned you still recalled, and how that moved against the 30 days before. Tap a type to see its cards. With few reviews it says so instead of giving a number you cannot trust.
