@@ -44,6 +44,16 @@ describe('stats', () => {
 		expect(only('AWS')).toBe(1);
 	});
 
+	it('keeps the lines of a deleted card in its deck when the line says the deck, and always in every deck', () => {
+		const items = buildItems([card('a')], {});
+		// 'gone' was deleted: one line from before decks were written, one written with its deck
+		const log = [e('a', ago(1), 3), e('gone', ago(2), 3), e('gone', ago(1), 1, { deck: 'Bible' })];
+		const n = (deck?: string) => byType(log, { now, deck, items, base: 'Revisit' })[0]?.n ?? 0;
+		expect(n()).toBe(3);
+		expect(n('Bible')).toBe(2);
+		expect(n('AWS')).toBe(0);
+	});
+
 	it('ranks cards by lapses and says why', () => {
 		const cards = [card('a'), card('b'), card('s', 'Reference')];
 		const items = buildItems(cards, {});
