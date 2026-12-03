@@ -46,6 +46,8 @@ export interface RevlogEntry {
 	s?: string;
 	/** ISO time the grade scheduled the card for (lines of versions up to 1.5.0 have none) */
 	due?: string;
+	/** deck path of the card when it was graded, as the interface shows it (older lines have none) */
+	deck?: string;
 	/** device folder the line was read from; set when reading, never written */
 	dev?: string;
 }

@@ -44,6 +44,7 @@ async function review(item: QueueItem, grade: Grade, shown: Date, pressed: Date)
 		show: () => undefined,
 		plugin: {
 			scheduler,
+			settings: { folder: 'Revisit' },
 			store: {
 				state,
 				log,
@@ -88,6 +89,14 @@ describe('the interval on the button is the one scheduled', () => {
 				}
 		}
 		expect(wrong).toEqual([]);
+	});
+
+	it('writes the deck of the card on its log line', async () => {
+		vi.useFakeTimers();
+		const at = new Date(2026, 10, 24, 12);
+		const item: QueueItem = { key: 'labc123', card: card('labc123', { file: 'Revisit/AWS/EC2.md' }), suspended: false };
+		const r = await review(item, 3, at, new Date(at.getTime() + 3000));
+		expect(r.log[0]?.deck).toBe('AWS/EC2');
 	});
 
 	it('is the same number on the deck card, the Done screen and the history', async () => {

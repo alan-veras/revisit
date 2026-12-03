@@ -48,7 +48,7 @@ export function dayOf(time: number): string {
 }
 
 /** Longest look at a card that counts toward the session: a card left open for hours was a pause. */
-const MAX_LOOK_MS = 2 * 60_000;
+export const MAX_LOOK_MS = 2 * 60_000;
 
 /** When the card of an entry was shown: the grade time minus the time spent on it. */
 const shownAt = (e: RevlogEntry) => Date.parse(e.t) - Math.min(MAX_LOOK_MS, Math.max(0, e.seconds || 0) * 1000);

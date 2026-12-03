@@ -7,7 +7,7 @@ export function parseStateText(text: string): Record<string, CardState> {
 	return v as Record<string, CardState>;
 }
 
-/** One log line; the Portuguese field names of old versions (`nota`, `segundos`, `tipo`, `novo`, `estado`) are read forever. */
+/** One log line; the Portuguese field names of old versions (`nota`, `segundos`, `tipo`, `novo`, `estado`) and type names are read forever. */
 function toEntry(raw: Record<string, unknown>): RevlogEntry {
 	const str = (x: unknown) => (typeof x === 'string' ? x : '');
 	const type = str(raw.type ?? raw.tipo);
@@ -16,7 +16,7 @@ function toEntry(raw: Record<string, unknown>): RevlogEntry {
 		t: str(raw.t),
 		grade: Number(raw.grade ?? raw.nota ?? 0),
 		seconds: Number(raw.seconds ?? raw.segundos ?? 0),
-		type: ({ Questão: 'Question', Lacuna: 'Cloze', Referência: 'Reference', Problema: 'Problem' } as Record<string, string>)[type] ?? type,
+		type: ({ Pergunta: 'Question', Questão: 'Question', Lacuna: 'Cloze', Referência: 'Reference', Problema: 'Problem' } as Record<string, string>)[type] ?? type,
 		new: Boolean(raw.new ?? raw.novo),
 		extra: Boolean(raw.extra),
 	};
@@ -24,6 +24,7 @@ function toEntry(raw: Record<string, unknown>): RevlogEntry {
 	if (state !== undefined) entry.state = Number(state);
 	if (typeof raw.s === 'string' && raw.s) entry.s = raw.s;
 	if (typeof raw.due === 'string' && raw.due) entry.due = raw.due;
+	if (typeof raw.deck === 'string' && raw.deck) entry.deck = raw.deck;
 	return entry;
 }
 

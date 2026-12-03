@@ -14,6 +14,7 @@ import { newSessionId } from '../store/data';
 import { DeckPicker } from './DeckPicker';
 import { AppearanceModal } from './AppearanceModal';
 import { ProgressModal } from './ProgressModal';
+import { DataView } from './DataView';
 import { deckPath, searchItems } from '../core/search';
 import { CardGrid, GridCard } from './CardGrid';
 
@@ -22,8 +23,8 @@ export const VIEW_TYPE_REVIEW = 'revisit-review';
 const ALL = '*';
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** time, pick and caught are the review flow; decks is Manage decks */
-type Mode = 'time' | 'pick' | 'caught' | 'review' | 'decks' | 'done';
+/** time, pick and caught are the review flow; decks is Manage decks, data the numbers of one deck or all */
+type Mode = 'time' | 'pick' | 'caught' | 'review' | 'decks' | 'data' | 'done';
 
 // the wording is the design (lowercase, with the key letter), so it is joined here instead of written as one literal
 const NEW_HINT = ['new', 'D discards'].join(' · ');
@@ -70,6 +71,8 @@ interface Undo {
 /** One view: How much time? then Which deck? (or Manage decks), Review, Done. */
 export class ReviewView extends ItemView {
 	private mode: Mode = 'time';
+	/** the data screen being shown; made anew each time it is opened */
+	private data: DataView | null = null;
 	/** the session was started from the review flow (Which deck?) or from Manage decks */
 	private from: 'flow' | 'manage' = 'flow';
 	/** the Manage decks screen the session was started from; leaving it goes back there */
@@ -142,7 +145,8 @@ export class ReviewView extends ItemView {
 		const typing = (el: Node | null) => !!el && (el.instanceOf(HTMLInputElement) || el.instanceOf(HTMLTextAreaElement));
 		const on = (key: string, fn: () => void, mods: Modifier[] = []) =>
 			scope.register(mods, key, (evt) => {
-				if (typing(evt.target as Node | null)) return true;
+				// the data screen only looks: its buttons keep Enter and Space, Escape still goes back
+				if (typing(evt.target as Node | null) || (this.mode === 'data' && key !== 'Escape')) return true;
 				fn();
 				return false;
 			});
@@ -259,6 +263,7 @@ export class ReviewView extends ItemView {
 		root.toggleClass('is-time', mode === 'time');
 		if (mode === 'review') this.drawCard(root);
 		else if (mode === 'decks') this.drawDecks(root);
+		else if (mode === 'data') this.data?.draw(root);
 		else if (mode === 'time') this.drawTime(root);
 		else if (mode === 'pick') this.drawPick(root);
 		else if (mode === 'caught') this.drawCaught(root);
@@ -795,7 +800,7 @@ export class ReviewView extends ItemView {
 		// scheduled from the moment of the grade: a card left open for a while is not dated back
 		const now = new Date();
 		const next = gradedAt(this.preview[grade].card, now);
-		const entry = { id: item.key, t: now.toISOString(), grade, seconds: Math.round((Date.now() - this.shownAt) / 1000), type: item.card.type, new: isNew(item.fsrs), extra: gradedEarly(item.fsrs, now, store.log), state: item.fsrs?.state ?? 0, s: this.session, due: next.due.toISOString() };
+		const entry = { id: item.key, t: now.toISOString(), grade, seconds: Math.round((Date.now() - this.shownAt) / 1000), type: item.card.type, new: isNew(item.fsrs), extra: gradedEarly(item.fsrs, now, store.log), state: item.fsrs?.state ?? 0, s: this.session, due: next.due.toISOString(), deck: deckOf(item.card.file ?? '', this.base) };
 		const before = store.state[item.key];
 		store.setEntry(item.key, { ...before, st: before?.st ?? 'active', fsrs: toStored(next) });
 		const undo: Undo = { item, index: this.index, gen: this.gen, before, fsrs: item.fsrs, day: dayOf(now.getTime()) };
@@ -1036,6 +1041,7 @@ export class ReviewView extends ItemView {
 	private escape(): void {
 		if (this.mode === 'review') return this.endSession();
 		if (this.mode === 'done') return this.backToOrigin();
+		if (this.mode === 'data') return this.show('decks');
 		if (this.mode === 'pick') return this.pickBack();
 		if (this.mode === 'caught') return this.show('pick');
 		if (this.mode !== 'decks') return;
@@ -1071,8 +1077,9 @@ export class ReviewView extends ItemView {
 		const grid = col.createDiv({ cls: 'revisit-decks-grid' });
 		if (!empty) this.drawFolders(grid, [{ path: ALL, name: 'All decks' }, ...childDecks(paths, '')], quiet ? null : 0);
 		// outside the grid, which holds decks only
-		const add = col.createEl('button', { text: 'New deck', cls: 'revisit-new' });
-		add.onclick = () => this.askDeck('');
+		const add = col.createDiv({ cls: 'revisit-manage-actions' });
+		add.createEl('button', { text: 'New deck', cls: 'revisit-new' }).onclick = () => this.askDeck('');
+		if (!empty) add.createEl('button', { text: 'Data', cls: 'revisit-new' }).onclick = () => this.showData(null);
 		// with no cards yet the review flow has nothing to offer
 		const back = empty ? null : col.createEl('button', { text: backTo('Review'), cls: 'revisit-quiet' });
 		if (back) back.onclick = () => this.show('time');
@@ -1203,6 +1210,20 @@ export class ReviewView extends ItemView {
 		if (target) menu.addItem((i) => i.setTitle('Open source note').setIcon('file-text').onClick(() => void this.app.workspace.openLinkText(target, card.file ?? '', 'split')));
 		menu.addItem((i) => i.setTitle('Delete card').setIcon('trash').onClick(() => void this.deleteFromGrid(card)));
 		menu.showAtMouseEvent(ev);
+	}
+
+	/** The numbers of a deck and its subdecks, or of every deck. */
+	private showData(deck: string | null): void {
+		const { store } = this.plugin;
+		this.data = new DataView({
+			items: () => this.items(null),
+			log: () => store.log,
+			base: this.base,
+			deck: deck ?? undefined,
+			openProgress: (item) => this.showProgress(item),
+			back: () => this.show('decks'),
+		});
+		this.show('data');
 	}
 
 	private showProgress(item: QueueItem | undefined): void {
@@ -1356,6 +1377,7 @@ export class ReviewView extends ItemView {
 		menu.addItem((i) => i.setTitle('Rename…').setIcon('pencil').onClick(() => this.renameDeck(deck)));
 		menu.addItem((i) => i.setTitle('Move to…').setIcon('folder-input').onClick(() => this.moveDeck(deck)));
 		menu.addItem((i) => i.setTitle('Appearance…').setIcon('palette').onClick(() => this.changeLook(deck)));
+		menu.addItem((i) => i.setTitle('Data…').setIcon('bar-chart-2').onClick(() => this.showData(deck)));
 		menu.addItem((i) => i.setTitle('Delete deck').setIcon('trash').onClick(() => this.askDeleteDeck(deck)));
 		menu.showAtMouseEvent(ev);
 	}
