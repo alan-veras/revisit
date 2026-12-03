@@ -25,8 +25,9 @@ describe('stats', () => {
 		expect(question.trend).toBeNull();
 	});
 
-	it('flags a sample of 20 as not small and compares with the 30 days before', () => {
-		const now30 = Array.from({ length: 20 }, (_, i) => e('a', ago(1, i), 3));
+	it('flags a sample of 30 as not small, 29 as small, and compares with the 30 days before', () => {
+		const now30 = Array.from({ length: 30 }, (_, i) => e('a', ago(1, i), 3));
+		expect(byType(now30.slice(1), { now })[0]!.small).toBe(true);
 		const before = [e('a', ago(40), 1), e('a', ago(41), 3)];
 		const s = byType([...now30, ...before], { now })[0]!;
 		expect(s.small).toBe(false);

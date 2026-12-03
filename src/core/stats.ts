@@ -15,7 +15,8 @@ import type { RevlogEntry } from './types';
  */
 
 const DAY_MS = 86_400_000;
-export const SMALL_SAMPLE = 20;
+/** 30 mature reviews: at 90% that is about 3 Again, so one more moves the rate 3 points, not 5 as at 20. */
+export const SMALL_SAMPLE = 30;
 /** Retention the screen holds a card type to. */
 export const TARGET_RETENTION = 0.9;
 /** A card is listed as slow when its median is more than this many times the median of its type. */
