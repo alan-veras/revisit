@@ -1,6 +1,7 @@
 import { ItemView, MarkdownRenderer, Menu, Modal, Modifier, normalizePath, Notice, Platform, Scope, setIcon, WorkspaceLeaf } from 'obsidian';
 import { browseOrder } from '../core/browse';
 import { childDecks, crumbs, deckName, deckOf, groupDecks, inDeck, nearestDeck, parentDeck, subdeckName } from '../core/decks';
+import { isNumpadZero } from '../core/keys';
 import { parseMinutes } from '../core/minutes';
 import { shiftClock, timeLeft } from '../core/pause';
 import { dayEnd } from '../core/day';
@@ -155,7 +156,7 @@ export class ReviewView extends ItemView {
 		// numpad 0 flips too, with Num Lock on ('0') or off ('Insert'); the 0 of the top row does not
 		for (const key of ['0', 'Insert'])
 			scope.register([], key, (evt) => {
-				if (evt.code !== 'Numpad0' || typing(evt.target as Node | null) || this.mode === 'data') return true;
+				if (!isNumpadZero(evt) || typing(evt.target as Node | null) || this.mode === 'data') return true;
 				this.flip();
 				return false;
 			});
