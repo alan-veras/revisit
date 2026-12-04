@@ -4,6 +4,11 @@
  * Plain markdown, in the words of someone using Revisit.
  */
 export const RELEASE_NOTES: Record<string, string> = {
+	'1.12.0': `**Flip with the keypad.** The 0 of the numeric keypad flips the card, like Space, with Num Lock on or off.
+
+**Sessions in the history.** A stop of more than 10 minutes now starts a new session in the history and in the daily note, even if the review was left open. Before, everything until you went back to the decks counted as one session. Run *Rebuild history* to fix the days already written.
+
+**Data.** A type of card shows its retention only after 30 mature reviews, *Progress* counts forgotten cards the same way the *Data* screen does, and the charts switch between two weeks and a month when the pane is resized.`,
 	'1.11.1': `**Data is a button inside every deck, All decks included.** Open a deck and press *Data* by *Show answers*: the numbers of that deck and its subdecks, or of every deck on *All decks*. It replaces the *Data* button that sat under the tiles in 1.11.0.`,
 	'1.11.0': `**Where it is hard.** A new *Data* screen shows how you are doing, from your own reviews. Open it with *Data* beside *New deck* in *Manage decks*, or with *Data…* in the ⋯ of a deck to see just that deck and its subdecks.
 
