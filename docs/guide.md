@@ -62,7 +62,7 @@ Source: [[CKA study plan]] ^lk7q2a
 
 ## History
 
-When a session ends (by itself, with Esc or with *End session*), Time to Revisit writes the day's file in the history folder, `Revisit/History/2026-11-29.md`: one section per session, with its time, length and cards, then each card graded, in order, with its grade, how long after that answer the card was scheduled to come back, and a link to the card in its deck.
+When a session ends (by itself, with Esc or with *End session*), Time to Revisit writes the day's file in the history folder, `Revisit/History/2026-11-29.md`: one section per session (a stop of more than 10 minutes, even with the review left open, starts a new one), with its time, length and cards, then each card graded, in order, with its grade, how long after that answer the card was scheduled to come back, and a link to the card in its deck.
 
 ```
 # 29 November 2026
