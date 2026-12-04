@@ -26,9 +26,15 @@ describe('sessions', () => {
 		expect(list.map((s) => s.entries.map((x) => x.id))).toEqual([['a', 'b'], ['d'], ['c']]);
 	});
 
-	it('lines with a session id group by it, even after a long pause', () => {
-		const list = sessions([e('a', '2026-11-29T12:00:00Z', { s: 'x' }), e('b', '2026-11-29T12:40:00Z', { s: 'x' }), e('c', '2026-11-29T12:41:00Z', { s: 'y' })]);
+	it('lines with a session id group by it', () => {
+		const list = sessions([e('a', '2026-11-29T12:00:00Z', { s: 'x' }), e('b', '2026-11-29T12:08:00Z', { s: 'x' }), e('c', '2026-11-29T12:09:00Z', { s: 'y' })]);
 		expect(list.map((s) => s.entries.map((x) => x.id))).toEqual([['a', 'b'], ['c']]);
+	});
+
+	it('a long pause inside one session id starts a new session', () => {
+		// the review screen left on a card from 10:30 to 12:04, as on 4 December
+		const list = sessions([e('a', '2026-11-29T12:00:00Z', { s: 'x', seconds: 5 }), e('b', '2026-11-29T13:34:00Z', { s: 'x', seconds: 5640 }), e('c', '2026-11-29T13:35:00Z', { s: 'x' })]);
+		expect(list.map((s) => s.entries.map((x) => x.id))).toEqual([['a'], ['b', 'c']]);
 	});
 
 	it('a card left open for hours does not move the start back', () => {

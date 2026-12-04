@@ -73,12 +73,13 @@ export function keepsSession(day: string, lastGradeAt: number, now: number): boo
 }
 
 /**
- * Sessions of a merged log (ordered by time). Lines with a session id group by it (split at midnight); lines
+ * Sessions of a merged log (ordered by time). Lines with a session id group by it (split at midnight and at a long pause); lines
  * without one group by pause, per device. Ordered by start, then device, so every device gets the same list.
  */
 export function sessions(log: RevlogEntry[]): Session[] {
 	const byKey = new Map<string, Session>();
 	const lastOld = new Map<string, { key: string; t: number }>();
+	const lastById = new Map<string, { key: string; t: number }>();
 	let n = 0;
 	for (const e of log) {
 		const t = Date.parse(e.t);
@@ -86,7 +87,11 @@ export function sessions(log: RevlogEntry[]): Session[] {
 		const device = e.dev ?? '';
 		let key: string;
 		if (e.s) {
-			key = `${device}\0${e.s}\0${dayOf(shownAt(e))}`;
+			// a pause longer than the gap inside one review (the screen left open, P) starts a session of its own
+			const id = `${device}\0${e.s}\0${dayOf(shownAt(e))}`;
+			const prev = lastById.get(id);
+			key = prev && shownAt(e) - prev.t <= SESSION_GAP_MS ? prev.key : `${id}\0${n++}`;
+			lastById.set(id, { key, t });
 			lastOld.delete(device);
 		} else {
 			const prev = lastOld.get(device);
